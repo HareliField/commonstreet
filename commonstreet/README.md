@@ -12,7 +12,7 @@ From the game directory, run:
 python3 tools/serve.py
 ```
 
-Open [Commonstreet](http://127.0.0.1:8765/index.html). Choose **Settings** for the hour and weather. **Play** builds the city. Graphics adapt automatically. Phones keep a stable drawing size and reduce distant detail and shadow updates under load. Desktop can reduce drawing size or switch to Low. Diagnostic URLs can pin a tier with `?q=0`, `?q=1` or `?q=2`. Old graphics preferences are ignored.
+Open [the game chooser](http://127.0.0.1:8765/) and choose Commonstreet for the city or [Hill Battle](hilltop/README.md#local-game-platform) for hill defense, or [Chomp](chomp/README.md) for reef survival. The city’s direct game entry remains [available here](http://127.0.0.1:8765/index.html?game=1). Choose **Settings** for the hour and weather. **Play** builds the city. Graphics adapt automatically. Phones keep a stable drawing size and reduce distant detail and shadow updates under load. Desktop can reduce drawing size or switch to Low. Diagnostic URLs can pin a tier with `?q=0`, `?q=1` or `?q=2`. Old graphics preferences are ignored.
 
 Click the round radar or press **M** to open the city map. Choose a destination under **Travel to**, a landmark, or a point on the map, then confirm to travel. The time slider and weather buttons update the scene as you use them. Close the map with **×** or **Escape** to return to the radar.
 

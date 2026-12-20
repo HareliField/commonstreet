@@ -25,6 +25,7 @@ Read this file first. For each area you will edit, read the applicable `AGENTS.m
 | --- | --- |
 | Design or review a contribution to the city | [City design guide](CONTRIBUTING.md) and [city rulebook](docs/collaboration.md#city-rulebook) |
 | Find a place, resident, or system | [World map](docs/world-map.md) or [runtime ownership map](docs/architecture.md#system-ownership) |
+| Add a separate game to the chooser, with a platform and editable local versions | [Add a game](commonstreet/games/AGENTS.md) |
 | Game, shell, browser preview or controller | [Game instructions](commonstreet/AGENTS.md) |
 | Simulation, rendering, UI logic or runtime data | [Runtime instructions](commonstreet/js/AGENTS.md) after the game instructions |
 | Contribution site or copy-ready prompt | [City website instructions](commonstreet/city/AGENTS.md) after the game instructions |

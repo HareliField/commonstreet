@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Hill Battle · Commonstreet</title>
+<link rel="stylesheet" href="game.css"></head>
+<body data-mode="home">
+<svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2z" fill="currentColor"/><path class="off" d="m16 9 6 6m0-6-6 6"/><path class="on" d="M16 8q4 4 0 8m3-12q8 8 0 16"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></symbol>
+<symbol id="hammer" viewBox="0 0 24 24"><path fill="currentColor" d="m2 19 10-10 3 3L5 22zM6 5l3-3 9 2 3 3-2 2 3 3-4 4-2-3 1-1-5-5z"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><path fill="#ff6652" stroke="#ffe5c0" d="M12 21C-8 9 6-2 12 6c6-8 20 3 0 15z"/></symbol>
+</defs></svg>
+<canvas id="overlay"></canvas>
+<div id="home"><img src="badge.svg" alt="Hill Battle">
+<button class="big" id="play"><svg viewBox="0 0 24 24"><path d="M5 3L21 12 5 21Z" fill="currentColor"/></svg>Play</button>
+</div>
+<div id="tools"><button id="models" aria-label="View 3D models" title="View 3D models" onclick="location.href='models.html'"><svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg></button><button id="sound" title="Sound off" aria-label="Sound off"><svg><use href="#speaker"/></svg></button>
+<button id="pause" title="Pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path stroke-width="5" d="M7 5v14M17 5v14"/></svg></button></div>
+<div id="hud" hidden>
+ <div id="stats"><span class="pill"><svg><use href="#heart"/></svg><b id="health">100</b></span><span class="pill"><i></i><b id="cash">0</b></span></div>
+ <div id="level" class="pill"><span id="wave"></span><span id="clock"></span><div id="progress"></div></div>
+ <div id="controls"><button id="build" title="Store (B)"><svg><use href="#hammer"/></svg>Store <kbd>B</kbd></button>
+ <button id="weapon" title="Switch weapon (R)"><span id="gun">Carbine</span><b id="ammo">72</b></button><button id="scope"><svg><use href="#cross"/></svg><span id="lens">Scope</span><kbd>↑</kbd></button></div>
+ <div id="precision" hidden><label id="zoomBar"><input aria-label="Scope magnification" id="zoom" type="range" min="1" max="8" step="any" value="4"><output id="power" for="zoom">4.00×</output></label><button id="shoot" aria-label="Fire"><svg><use href="#cross"/></svg></button></div>
+ <section id="shop" hidden><div id="shopNav"><button id="towerTab">Towers</button><button id="ammoTab">Ammo</button><span id="hint"></span></div>
+ <div id="boxes" hidden></div><div id="shelf"></div><div id="manage" hidden></div>
+ </section><button id="done" hidden>Done</button>
+ <div id="toast"></div>
+</div>
+<div id="cover" hidden><section id="card"><h1></h1><p id="details"></p><button id="resume" class="big">Resume</button><button id="exit">Main menu</button></section></div>
+<script src="../lib/three.min.js"></script>
+<script src="light.js"></script><script src="studio.js"></script><script src="meadow.js"></script><script src="pilot.js"></script>
+<script src="rules.js"></script><script src="waves.js"></script><script src="flock.js"></script><script src="towers.js"></script>
+<script src="shots.js"></script><script src="controls.js"></script><script src="game.js"></script></body></html>

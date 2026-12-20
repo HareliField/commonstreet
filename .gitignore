@@ -12,3 +12,7 @@ node_modules/
 
 # Optional local GPU texture cache
 /commonstreet/tex/astc/
+
+# Private, locally editable game copies
+/Hill Battle Versions/
+/Chomp Versions/

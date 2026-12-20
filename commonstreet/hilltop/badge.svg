@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 540 300" fill-rule="evenodd" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+ <linearGradient id="cream" x2="0%" y2="100%"><stop stop-color="white"/><stop offset=".58" stop-color="#fff9e1"/><stop offset="1" stop-color="#ffda88"/></linearGradient>
+ <linearGradient id="gold" x2="0%" y2="100%"><stop stop-color="#fff78b"/><stop offset=".52" stop-color="#ffcd3e"/><stop offset="1" stop-color="#ff8c14"/></linearGradient>
+ <g id="hill">
+ <path transform="translate(111 67) rotate(-6)" d="M0 0H31V33H54V0H85V94H54V60H31V94H0Z"/>
+ <path transform="translate(211 57) rotate(-2)" d="M0 0H32V94H0Z"/>
+ <path transform="translate(261 55) rotate(2)" d="M0 0H31V68H67V95H0Z"/>
+ <path transform="translate(346 58) rotate(6)" d="M0 0H31V68H67V95H0Z"/>
+ </g>
+ <g id="battle">
+ <path transform="translate(22 174) rotate(-8)" d="M0 0H40Q78 0 78 26Q78 42 63 49Q81 53 81 74Q81 103 42 103H0ZM28 20V40H38Q49 40 49 30T38 20ZM28 60V82H40Q52 82 52 71T40 60Z"/>
+ <path transform="translate(119 162) rotate(-5)" d="M0 103L26 0H65L91 103H60L56 83H34L30 103ZM37 62H53L45 23Z"/>
+ <path transform="translate(203 155) rotate(-1)" d="M0 0H76V26H53V103H23V26H0Z"/>
+ <path transform="translate(294 154) rotate(2)" d="M0 0H76V26H53V103H23V26H0Z"/>
+ <path transform="translate(385 159) rotate(5)" d="M0 0H29V77H63V103H0Z"/>
+ <path transform="translate(462 166) rotate(8)" d="M0 0H64V25H28V39H57V62H28V78H65V103H0Z"/>
+ </g>
+ <path id="wing" d="M249 30L171 16Q175 32 198 34L190 35Q197 47 216 46Q226 58 250 50Z"/>
+ <path id="star" d="M268 4L279 22L302 26L286 42L289 64L268 54L248 64L251 42L235 26L257 22Z"/>
+</defs>
+<g stroke="#50260f" stroke-width="8" fill="url(#gold)">
+ <use xlink:href="#wing"/><use xlink:href="#wing" transform="translate(536) scale(-1 1)"/>
+ <use xlink:href="#star"/><use xlink:href="#star" stroke="#fff9bf" stroke-width="2"/>
+</g>
+<g stroke="#50260f" stroke-width="21" fill="#50260f">
+ <use xlink:href="#hill" y="10"/><use xlink:href="#battle" y="10"/>
+ <use xlink:href="#hill"/><use xlink:href="#battle"/>
+</g>
+<g stroke="#a8551c" stroke-width="6" fill="#a8551c"><use xlink:href="#hill" y="6"/><use xlink:href="#battle" y="6"/></g>
+<use xlink:href="#hill" fill="url(#cream)" stroke="#fff9d9" stroke-width="3"/>
+<use xlink:href="#battle" fill="url(#gold)" stroke="#ffe878" stroke-width="3"/>
+<path stroke="white" stroke-width="4" d="M118 75L119 88M217 63L229 62M353 65L365 66M30 180L48 177M209 161H227M468 174L486 177" fill="none"/>
+</svg>

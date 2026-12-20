@@ -16,6 +16,7 @@ Start with [one model used at two counters](engineering/README.md#trace-a-change
 | --- | --- | --- |
 | What is the city like? | [Product direction](product.md) | [World map](world-map.md) and [resident directory](../commonstreet/stories/residents/directory.md) |
 | What can I do today? | [Player manual](../commonstreet/README.md) | [Rules of play](play-rules.md) |
+| How do I add another game? | [Add a game](../commonstreet/games/AGENTS.md) | [Hill Battle version workflow](../commonstreet/hilltop/README.md#local-game-platform) |
 | What can I add? | [Contribution paths](collaboration.md#choose-a-contribution-path) | [Design guide](../CONTRIBUTING.md) and [visual design system](design-system.md) |
 | How do I submit a model? | [Artist guide](../submissions/README.md#for-artists) | [Reviewer commands](../submissions/README.md#for-reviewers) |
 | How do I use art in the game? | [Game model library](../commonstreet/models/scenery/library/README.md) | [Decorative placements](../commonstreet/world/decorations/README.md) |

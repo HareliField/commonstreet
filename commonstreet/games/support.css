@@ -1,0 +1,35 @@
+#support{position:fixed;bottom:0;left:0;right:0;padding:12px 22px max(16px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:24px;background:inherit;color:#696969;font-size:14px}
+
+
+#identity{padding:0;max-width:28vw;min-height:40px}
+#username{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#initial{display:grid;place-items:center;flex:none;border-radius:50%;width:32px;height:32px;background:#ca540e;color:white;font-weight:600}
+.support-button{color:inherit;text-decoration:none;white-space:nowrap;padding-block:10px}
+.support-button:hover,#switchEmail:hover{text-decoration:underline}
+#account{position:fixed;inset:auto auto max(68px,calc(52px + env(safe-area-inset-bottom))) 14px;margin:0;border:1px solid #8883;border-radius:19px;padding:20px;width:min(310px,93vw);box-shadow:0 8px 44px #0002;background:white;color:#171717}
+#emailText{margin:5px 0 17px;overflow-wrap:anywhere}
+#themes{display:flex;gap:4px;background:#8882;border-radius:12px;padding:4px}
+#themes button{flex:1;font-size:13px;padding:10px 0;flex-direction:column;gap:6px;border:none;background:transparent}
+#themes [aria-pressed=true]{background:white;box-shadow:0 1px 4px #0002}
+#themes svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+#switchEmail{font-size:13px;padding:0;margin-top:16px;color:inherit}
+
+:root{--supportH:calc(60px + env(safe-area-inset-bottom))}
+#support{height:var(--supportH);gap:23px;z-index:15;padding:8px 20px calc(8px + env(safe-area-inset-bottom));color:var(--muted);background:var(--bg)}
+#identity{display:flex;gap:8px;color:inherit;border:0;background:none;min-height:36px}
+#identity:hover{color:var(--ink)}
+#account{background:var(--paper);color:var(--ink);border-color:var(--line)}
+#account button{background:transparent;color:inherit;border:0}
+#themes button[aria-pressed=true]{background:var(--paper)}
+#themes button svg{width:20px;height:20px}
+#switchEmail{min-height:24px}
+#support a:hover{text-decoration:underline}
+#notice:not(:empty){bottom:calc(var(--supportH) + 5px)}
+body:has(dialog[open]) #support{background:var(--bg)}
+@media(max-width:510px),(max-height:540px){
+ :root{--supportH:calc(47px + env(safe-area-inset-bottom))}
+ #support{padding-inline:12px;font-size:13px;gap:16px}
+ #username{display:none}
+ #initial{width:28px;height:28px}
+}
+@media(max-height:540px){#account{bottom:var(--supportH)}}

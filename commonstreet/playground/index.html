@@ -90,6 +90,7 @@ input,select,textarea{font-size:16px}
 @media(max-height:730px){#tour.last img{max-height:22dvh}#model-drop{padding:10px}.dropPlus{width:34px;height:34px}}
 </style>
 <link rel="stylesheet" href="account.css">
+<a class="allGames" href="../games/"><span aria-hidden="true">←</span> Games</a>
 <div id="welcome">
  <img src="mare.jpg" fetchpriority="high" alt="Maré Coffee’s windows reflected in the rain at dusk">
  <header class="mast">
@@ -105,9 +106,9 @@ input,select,textarea{font-size:16px}
   <small role="alert" id="accessError"></small>
  </form>
 </div>
-<main></main><button class="plain" id="about" aria-label="Information" onclick="intro(0)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9.3"/><path d="M12 11v5M12 7.8v.1" /></svg></button><footer id="support" aria-label="Send feedback"><button id="identity" popovertarget="account" aria-label="Account" class="plain"><span id="initial"></span><span id="username"></span></button>
+<main></main><button class="plain" id="about" aria-label="Information" onclick="intro(0)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9.3"/><path d="M12 11v5M12 7.8v.1" /></svg></button><footer id="support" aria-label="Send feedback"><button id="identity" popovertarget="account" aria-label="Account" class="plain"><span id="initial">G</span><span id="username">Guest</span></button>
 <div popover id="account">
- <strong>Account</strong><p id="emailText"></p>
+ <strong>Account</strong><p id="emailText">Guest</p>
  <div id="themes" role="group" aria-label="Theme">
  <button data-mode="system"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="white" stroke="#222"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="#222" stroke="none"/></svg>System</button>
  <button data-mode="light"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>Light</button>
@@ -115,7 +116,7 @@ input,select,textarea{font-size:16px}
  </div>
  <button class="plain" id="switchEmail">Change email</button>
 </div>
-<a class="support-button" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=harelifield%40gmail.com&amp;su=Commonstreet%20Playground%20-%20Bug%20report&amp;body=Hi%20Hareli%2C%0A%0AI%20found%20a%20bug%3A%0A%0AWhat%20I%20expected%3A%0A%0ASteps%20to%20reproduce%20(if%20known)%3A%0A%0ABrowser%20or%20device%3A%0A">Report a bug</a><a class="support-button" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=harelifield%40gmail.com&amp;su=Commonstreet%20question">Ask a question</a></footer><dialog></dialog><dialog id="tour" aria-labelledby="tourTitle" aria-describedby="tourBody"></dialog><dialog id="model-review" aria-labelledby="review-title">
+<a class="support-button" target="_blank" rel="noopener noreferrer" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=harelifield%40gmail.com&amp;su=Commonstreet%20Playground%20-%20Bug%20report&amp;body=Hi%20Hareli%2C%0A%0AI%20found%20a%20bug%3A%0A%0AWhat%20I%20expected%3A%0A%0ASteps%20to%20reproduce%20(if%20known)%3A%0A%0ABrowser%20or%20device%3A%0A">Report a bug</a><a class="support-button" target="_blank" rel="noopener noreferrer" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=harelifield%40gmail.com&amp;su=Commonstreet%20question">Ask a question</a></footer><dialog></dialog><dialog id="tour" aria-labelledby="tourTitle" aria-describedby="tourBody"></dialog><dialog id="model-review" aria-labelledby="review-title">
     <form id="model-form">
       <div class="review-header">
         <h2 id="review-title">Share a 3D model</h2>

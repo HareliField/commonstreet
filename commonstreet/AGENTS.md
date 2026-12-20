@@ -2,6 +2,7 @@
 
 This directory is the root served by [tools/serve.py](tools/serve.py). The game starts at `/index.html` and the contributor website at `/city/`. Keep game references relative to this root and verify any new path on the local server.
 
+- For a new standalone game, follow [Add a game](games/AGENTS.md). The [chooser](games/index.html) opens each game’s platform.
 - Keep game styles in [css/](css/) and contribution styles in [city/](city/). Use the [migration table](../docs/development.md#updating-an-older-checkout) for older paths.
 - Read the [player manual](README.md) section for the behavior you are changing and the [development guide](../docs/development.md#verify-the-change) for focused checks.
 - Follow the root [muted browser instructions](../AGENTS.md#launching-and-inspecting-the-game) whenever testing the game. Use the [agent controller](README.md#agent-controller) for reproducible scenes after checking the ordinary player entry point.

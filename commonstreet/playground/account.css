@@ -1,4 +1,4 @@
-body:has(#welcome:not([hidden]))>:is(main,#support,#about,#foot){display:none}
+body:has(#welcome:not([hidden]))>:is(main,#about,#foot){display:none}
 #welcome{position:relative;isolation:isolate;min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;gap:110px;background:#16151b;color:white;padding:clamp(28px,5vw,88px)}
 #welcome img,#welcome:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 37%;z-index:-2}
 #welcome:after{content:"";background:linear-gradient(180deg,#090b1266,transparent 42%,transparent 55%,#080914bc),linear-gradient(90deg,#090b1244,transparent 65%);z-index:-1}
@@ -50,3 +50,23 @@ body.inGame #support{display:none}
  #initial{width:28px;height:28px}
 }
 @media(max-height:540px){main{padding-bottom:80px}.mast{padding-bottom:32px}#welcome{gap:20px}.mast h1{font-size:44px}#welcome{padding-block:24px}}
+
+.allGames{position:absolute;z-index:2;top:14px;left:18px;display:inline-flex;align-items:center;gap:8px;color:inherit;font-size:15px;font-weight:500;text-decoration:none;border-radius:13px;padding:10px 14px}
+.allGames:hover{background:#8882}
+body:has(#welcome:not([hidden])) .allGames{color:white;background:#12121570;border:1px solid #fff5}
+body:has(#welcome:not([hidden])) .mast{margin-top:56px}
+#welcome{padding-bottom:max(98px,9vw)}
+body.inGame .allGames{display:none}
+.allGames span{font-size:19px;line-height:1}
+body:has(#foot) .allGames{left:140px}
+
+:root{--supportH:calc(60px + env(safe-area-inset-bottom))}
+#support{box-sizing:border-box;height:var(--supportH);z-index:15;padding:8px 20px calc(8px + env(safe-area-inset-bottom))}
+#gameHost{bottom:0;height:100%}
+@media(max-width:510px),(max-height:540px){
+ :root{--supportH:calc(47px + env(safe-area-inset-bottom))}
+ #support{padding-inline:12px;font-size:13px;gap:16px}
+ #username{display:none}
+}
+#tour::backdrop{backdrop-filter:none;background:linear-gradient(to bottom,#493f365c 0 calc(100% - var(--supportH)),transparent calc(100% - var(--supportH)))}
+#tour,dialog{max-height:calc(100dvh - var(--supportH) - 20px);bottom:var(--supportH)}

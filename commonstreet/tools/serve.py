@@ -8,6 +8,11 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import sys
 
+if __package__:
+    from . import hill_versions, chomp_versions
+else:
+    import hill_versions, chomp_versions
+
 # A game-only checkout can still serve the player and static site.
 root = Path(__file__).resolve().parents[2]
 if (root / "submissions/api.py").is_file():
@@ -18,7 +23,22 @@ else:
 
 
 class GameHandler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        for versions in (hill_versions, chomp_versions):
+            if versions.handles(self.path):
+                return versions.handle(self)
+        super().do_GET()
+
+    def do_DELETE(self):
+        for versions in (hill_versions, chomp_versions):
+            if versions.handles(self.path):
+                return versions.handle(self)
+        self.send_error(404)
+
     def do_POST(self):
+        for versions in (hill_versions, chomp_versions):
+            if versions.handles(self.path):
+                return versions.handle(self)
         if self.path != "/early-access":
             return self.send_error(404)
         host = self.headers.get("Host")

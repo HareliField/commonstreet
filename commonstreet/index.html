@@ -6,7 +6,7 @@
  // Keep direct game and developer links available alongside the public entrance.
  if (window === window.top && !Array.from(new URLSearchParams(location.search).keys())
      .some(key => !key.startsWith('utm_') && !['gclid','fbclid'].includes(key))) {
-   location.replace('playground/' + location.search + location.hash)
+   location.replace((location.hash ? 'playground/' : 'games/') + location.search + location.hash)
  }
 </script>
 <link rel="stylesheet" href="css/police.css">

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Hill Battle · Model viewer</title><link rel="stylesheet" href="game.css">
+<style>
+canvas{cursor:grab}canvas:active{cursor:grabbing}
+nav,header{position:absolute;display:flex;align-items:center;gap:10px}
+header{left:var(--edge);top:var(--top);right:var(--edge);justify-content:space-between}
+nav{bottom:var(--bot);left:50%;transform:translateX(-50%)}
+strong{text-align:center;min-width:min(48vw,250px);color:#4a2d1b;text-shadow:0 1px #fff8;display:grid;gap:4px}
+small{font-size:12px}
+select{font:inherit;color:#fff1ca;background:#402f26;border:2px solid #ffe3a1;border-radius:16px;padding:10px;max-width:41vw}
+@media(max-width:520px){header button,select{font-size:13px;padding:6px}}
+</style></head><body>
+<header><button onclick="location.href='./'">‹ Back</button><select id="branch" aria-label="Tower evolution" hidden></select><button id="turn">Rotate</button></header>
+<nav><button id="prev" aria-label="Previous model">‹</button><strong><span id="title"></span><small id="caption"></small></strong><button id="next" aria-label="Next model">›</button></nav>
+<script src="../lib/three.min.js"></script><script src="light.js"></script>
+<script src="studio.js"></script><script src="meadow.js"></script><script src="pilot.js"></script>
+<script src="waves.js"></script><script src="flock.js"></script><script src="towers.js"></script>
+<script src="models.js"></script></body></html>
