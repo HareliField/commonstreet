@@ -733,5 +733,6 @@ globalThis.Esplanade=(()=>{
   }
   return cache.get(key).clone();
  }
- return {items,build};
+ // Expose only an already built finish. Do not create art for an empty street.
+ return {items,build,get finishMaterial(){return finish;}};
 })();

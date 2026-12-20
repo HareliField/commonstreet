@@ -151,3 +151,6 @@ const endpoints=[0];for(const ms of series){frame(ms);endpoints.push(endpoints.a
 const counts=endpoints.filter(t=>t+2000<=endpoints.at(-1)).map(t=>endpoints.filter(x=>t<x&&x<=t+2000).length);
 assert.equal(meter.report().all.minimumFps2s,Math.min(...counts)/2);
 console.log('Rolling two-second FPS, stalls and pause boundaries passed.');
+assert.equal(file.all.over50ms,file.rows.filter(r=>r.ms>50).length);
+assert.equal(file.all.over100ms,file.rows.filter(r=>r.ms>100).length);
+assert(file.wardrobe.renderer);

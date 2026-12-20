@@ -38,6 +38,8 @@ function playback(mode = 'auto') {
 }
 
 const stalled = playback();
+let clothResets=0;
+stalled.context.PlayerStudy={resetCloth(){clothResets++;}};
 for (const [owner, flag] of [[stalled.context.document, 'hidden'], [stalled.context.cityMap, 'open'],
   [stalled.context.window.commonstreetAgent, 'paused']]) {
   owner[flag] = true;
@@ -49,6 +51,9 @@ assert.deepEqual(stalled.renders, []);
 stalled.frames(1, 0.4);
 assert.deepEqual(stalled.steps, [0.05, 0.05]);
 assert.deepEqual(stalled.renders, [0.1]);
+assert.equal(clothResets,1,'reset once for the original long frame before splitting');
+stalled.frames(1,1/60);
+assert.equal(clothResets,1);
 
 const steady = playback();
 steady.frames(200, 1 / 60);

@@ -5,6 +5,33 @@ globalThis.PlayerWardrobe = (() => {
   const defaults = {shirt:true, jacket:true, pants:true, socks:true, shoes:true};
   const mask = {shirt:1, jacket:2, pants:4, socks:8, shoes:16};
 
+  // Match r128's indexed Float32 accumulation, including the intermediate
+  // rounding after every triangle. Keep its generic path for other layouts.
+  const sqrt=Math.sqrt;
+  function surfaceNormals(g) {
+    const index=g.index?.array,p=g.attributes.position,n=g.attributes.normal;
+    if(!index||p.isInterleavedBufferAttribute||n?.isInterleavedBufferAttribute||
+       p.itemSize!==3||n?.itemSize!==3||p.normalized||n.normalized||
+       p.array.BYTES_PER_ELEMENT!==4||n.array.BYTES_PER_ELEMENT!==4)
+      return g.computeVertexNormals();
+    const v=p.array,out=n.array;
+    out.fill(0);
+    for(let t=0;t<index.length;t+=3){
+      const a=index[t]*3,b=index[t+1]*3,c=index[t+2]*3;
+      const x=v[c]-v[b],y=v[c+1]-v[b+1],z=v[c+2]-v[b+2];
+      const u=v[a]-v[b],w=v[a+1]-v[b+1],h=v[a+2]-v[b+2];
+      const nx=y*h-z*w,ny=z*u-x*h,nz=x*w-y*u;
+      out[a]+=nx;out[a+1]+=ny;out[a+2]+=nz;
+      out[b]+=nx;out[b+1]+=ny;out[b+2]+=nz;
+      out[c]+=nx;out[c+1]+=ny;out[c+2]+=nz;
+    }
+    for(let i=0;i<out.length;i+=3){
+      const x=out[i],y=out[i+1],z=out[i+2],r=1/(sqrt(x*x+y*y+z*z)||1);
+      out[i]=x*r;out[i+1]=y*r;out[i+2]=z*r;
+    }
+    n.needsUpdate=true;
+  }
+
   function load(name, ld) {
     const original = () => ld('models/' + name + '.json');
     if (name !== 'Male_Adult_07') return original();
@@ -586,8 +613,24 @@ function applyPerformance(actor, v, dt, strength) {
 
   async function resolvedCloth(actor, url, digest, liveFit) {
     const loader=new THREE.FileLoader().setResponseType('arraybuffer');
-    const source=new URL('fabric.bin',new URL(url,document.baseURI));
-    const raw=await loader.loadAsync(source.href);
+    const base=new URL(url,document.baseURI);
+    let raw;
+    if(actor.gameplay){
+      try{
+        const candidate=await loader.loadAsync(new URL('gameplay.bin',base).href);
+        const hash=await crypto.subtle.digest('SHA-256',candidate);
+        const hex=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
+        if(hex!=='6b78725afbc6f20bd6f3cde023b78a52082b0447d44e30f0f6d1aee67d87c140')
+          throw Error('Gameplay fabric checksum');
+        const length=new DataView(candidate).getUint32(0,true);
+        const header=JSON.parse(new TextDecoder().decode(new Uint8Array(candidate,4,length)));
+        if(header.sha256!==digest)throw Error('Gameplay fabric revision');
+        raw=candidate;
+      }catch(error){console.warn('Trying complete fabric pack',error);}
+    }
+    actor.shortPack=!!raw;
+    raw??=await loader.loadAsync(new URL('fabric.bin',base).href);
+    actor.fabricBytes=raw.byteLength;
     const size=new DataView(raw).getUint32(0,true);
     const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,4,size)));
     if(meta.version!==2 || meta.dataBytes!==raw.byteLength-size-4)throw new Error('Unsupported or incomplete player performance');
@@ -820,7 +863,7 @@ function applyPerformance(actor, v, dt, strength) {
         const start=meta.parts[key][0],correction=wrap&&meta.wrap[wrap]?.[key];
         const pos=mesh.geometry.attributes.position;
         const left=start+a*3*count,right=start+b*3*count;
-        for(let j=0;j<3*count;j++) {
+        if(!keys)for(let j=0;j<3*count;j++) {
           const delta=correction ? values[correction+j]*peak : 0;
           pos.array[j]=(values[left+j]*w+values[right+j]*mix+delta)/meta.units;
         }
@@ -842,7 +885,8 @@ function applyPerformance(actor, v, dt, strength) {
         }
         pos.applyMatrix4(inverse);
         pos.needsUpdate=true;
-        mesh.geometry.computeVertexNormals();
+        if(actor.batching)actor.dirty=true;
+        else mesh.geometry.computeVertexNormals();
       }
       actor.root.updateWorldMatrix(true,false); actor.root.updateMatrixWorld(true);
       // A planted sole can momentarily lift when support passes from heel
@@ -1032,7 +1076,7 @@ function applyPerformance(actor, v, dt, strength) {
       }
     };
   }
-  async function preview({url=playerURL, animation='models/anim_x.json',native=true,liveFit=false,allowUnsupported=false}={}) {
+  async function preview({url=playerURL, animation='models/anim_x.json',native=true,liveFit=false,allowUnsupported=false,gameplay=false}={}) {
     const loader = new THREE.GLTFLoader();
     globalThis.CityTextures?.attach(loader);
     const file=new THREE.FileLoader().setResponseType('arraybuffer');
@@ -1051,7 +1095,7 @@ function applyPerformance(actor, v, dt, strength) {
     for(const name of Object.keys(src.clips)) clips[name]=bakeClip(src,name,model,bones,rest,24);
     delete ANIM[key];
     const mixer = new THREE.AnimationMixer(model);
-    const actor = {model,root,allowUnsupported};
+    const actor = {model,root,allowUnsupported,gameplay};
     const fitting=bind(actor);
     for(const name of ['sad_pose','sneak_pose'])clips[name]=longPose(clips[name],clips.idle);
 
@@ -1169,6 +1213,20 @@ function applyPerformance(actor, v, dt, strength) {
     }
     pose('idle',0);
     return {root, clips, pose, advance, resetDrive, transition, travel:actor.travel, digest,
+      fabricBytes:actor.fabricBytes,shortPack:actor.shortPack,
+      // In the city each synchronous action can resample or refit all three
+      // layers. There are no normal readers between these writers.
+      beginFit(){actor.batching=true;},
+      finishFit(direct=false){
+        actor.batching=false;
+        if(!actor.dirty)return;
+        actor.dirty=false;
+        for(const {mesh} of actor.native.actionLayers){
+          if(direct)surfaceNormals(mesh.geometry);
+          else mesh.geometry.computeVertexNormals();
+        }
+      },
+      get batching(){return actor.batching;},
       actionLayers:actor.native?.actionLayers, get closure(){return actor.closure;},
       blink(amount){actor.closure=amount;fitting.blink(amount);},
       step:dt=>actor.native?pose(actor.motion,actor.time+dt):step(actor,dt),

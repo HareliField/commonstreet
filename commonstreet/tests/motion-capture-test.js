@@ -51,11 +51,23 @@ ctx.MediaRecorder=class {
 const dynamic={width:1152,height:648,captureStream:canvas.captureStream};
 const sizes=ctx.MotionCapture.session(dynamic,button,status);
 for(const [width,height,codec] of [[1152,648,'avc1.42E01F'],[1440,990,'vp8'],
- [1920,1080,'vp8'],[3840,2160,'vp8']]){
+ [1920,1080,'avc1.42E028'],[3840,2160,'vp8']]){
  Object.assign(dynamic,{width,height});
  sizes.record(3,'resolution');assert(requested.endsWith(codec),requested);
  timers.at(-1).fn();
 }
+ctx.qp=new URLSearchParams('filmRate=60');
+let hz;
+const fullHD={width:1920,height:1080,captureStream(fps){
+ hz=fps;return {name:'canvas',getTracks:()=>[{stop(){}}]};
+}};
+const highRate=ctx.MotionCapture.session(fullHD,button,status);
+highRate.record(2,'high');assert.equal(hz,60);assert(requested.endsWith('42E02A'));
+timers.at(-1).fn();
+ctx.MediaRecorder.isTypeSupported=type=>type.endsWith('vp8');
+highRate.record(2,'fallback');assert.equal(hz,30);assert(requested.endsWith('vp8'));
+timers.at(-1).fn();
+delete ctx.qp;
 ctx.MediaRecorder.isTypeSupported=type=>type.startsWith('video/mp4');
 Object.assign(dynamic,{width:1440,height:990});
 sizes.record(3,'mp4-fallback');assert(requested.endsWith('avc1.42E028'));

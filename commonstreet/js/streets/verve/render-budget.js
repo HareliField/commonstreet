@@ -1,7 +1,9 @@
 /* High Verve preview. The main drawing buffer, AA samples, map texel
  * density, materials and simulation are independent of these decisions. */
 globalThis.VerveFrame=(()=>{
- const full=!!globalThis.CityView?.full;
+ const street=!!globalThis.DistrictTest&&!globalThis.CompactCity&&!globalThis.VerveSite&&
+  typeof qp!=='undefined'&&qp.get('streetPasses')!=='0';
+ const full=!!globalThis.CityView?.full||street;
  if(!globalThis.VerveSite&&!full)return null;
  const T=THREE,area=new T.Box3(),view=new T.Frustum(),vp=new T.Matrix4();
  const candidates=[],crop=new T.Matrix4(),point=new T.Vector4();
@@ -52,7 +54,9 @@ globalThis.VerveFrame=(()=>{
    if(typeof helis!=='undefined'&&helis.some(h=>h.light.intensity>0))
     return !QUALITY.busy||elapsed<=0||elapsed>=.112;
    const fast=typeof player!=='undefined'&&Math.abs(player?.car?.speed||0)>6;
-   return elapsed<=0||elapsed>=(fast ? .05 : .105);
+   // A bounded street has fewer casters. Keep close character shadows
+   // responsive while avoiding repeated draws of the same static block.
+   return elapsed<=0||elapsed>=((street&&!QUALITY.busy||fast) ? .05 : .105);
   }
   // Keep the previous complete shadow transform and map together. A camera
   // cut, time discontinuity, or sun move always wins in CityView.prepare.

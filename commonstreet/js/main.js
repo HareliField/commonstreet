@@ -907,6 +907,9 @@ function step(dt,agentInput=null){
  phase?.('residents');
  if(globalThis.PlayerStudy){
   const site=exercising?globalThis.Fitness.currentSite:null;
+  if(qp.get('fitDriver')==='late'&&!player.car&&cars.some(car=>
+    (car.hero?.coastal||car.type==='miata')&&car.mesh.position.distanceToSquared(player.pos)<18*18))
+   PlayerStudy.prefetchDriver?.();
   PlayerStudy.tick(dt,player,{play,riding,exercising,site,station:site?.id});
  }
  globalThis.CoastTransit?.tick(dt,player);
@@ -981,7 +984,7 @@ document.addEventListener('visibilitychange',resetGraphicsSample);
 function sampleGraphics(elapsed){
  // Keep High's resolution, cast and geometry. Spread secondary views across
  // slow frames instead of redrawing all three cameras at the same time.
- if(QUALITY.level===2&&globalThis.CityView?.full){
+ if(QUALITY.level===2&&(globalThis.CityView?.full||globalThis.VerveCrowd?.street)){
   graphicsFrames++;
   if(elapsed>.04)graphicsSlowFrames++;
   if(graphicsFrames>=12){
@@ -1023,6 +1026,8 @@ function loop(){
  if(choice||globalThis.CoastalDisplay?.blocked||globalThis.CityTextures?.blocked||document.hidden||cityMap.open||window.commonstreetAgent?.paused||window.frameElement?.dataset?.paused==='true'){meter?.pause();return;}
  if(state==='play')meter?.begin(elapsed);
  // Give the next render a chance after a stall instead of running a long backlog of city updates.
+ // The substeps below conceal a long pause from the hem integrator.
+ if(elapsed>.1)globalThis.PlayerStudy?.resetCloth?.();
  const dt=Math.min(elapsed,.10);
  if((state==='play'||state==='dead')&&dt>0){
   const steps=Math.ceil(dt/.05);for(let i=0;i<steps;i++)step(dt/steps,window.commonstreetAgent?.cue?.(dt/steps));hud();mmT-=dt;
@@ -1094,6 +1099,32 @@ async function settleFirstBlock(pending,limit=1200){
   ]);
  }finally{clearTimeout(timer);}
 }
+// First braking and the first unbatched piece of street furniture can
+// introduce shader variants after the player starts turning. Prepare only
+// materials already owned by the scene, with no visible triangles.
+function primeStreetMaterials(){
+ const materials=[];
+ if(typeof LENS!=='undefined'&&LENS.tailBrake?.map){
+  const glow=cars.find(car=>car.rearGlow?.material)?.rearGlow.material;
+  if(glow)materials.push(LENS.tailBrake,glow);
+ }
+ const finish=globalThis.Esplanade?.finishMaterial;
+ if(finish)materials.push(finish);
+ if(!materials.length)return;
+ const geometry=new THREE.PlaneGeometry(1,1);
+ if(finish)geometry.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(12),3));
+ geometry.setDrawRange(0,0);
+ const holders=materials.map(material=>{
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.frustumCulled=false;mesh.receiveShadow=material===finish;
+  scene.add(mesh);
+  return mesh;
+ });
+ return ()=>{
+  for(const mesh of holders)scene.remove(mesh);
+  geometry.dispose();
+ };
+}
 async function prepareFirstBlock(){
  const {pos,c}=player;
  pos.y=groundY(pos.x,pos.z,pos.y);
@@ -1138,7 +1169,11 @@ async function prepareFirstBlock(){
  globalThis.ShopShifts?.update(0,pos);
  setLoad('Checking the street view…',.99);
  if(globalThis.CityView?.full)await yieldToBrowser();
- renderFrame(0);
+ const restoreDetails=typeof qp==='undefined'||qp.get('warmGlass')!=='0'
+  ?globalThis.Glazing?.primeDetails?.():null;
+ const removeMaterials=typeof qp==='undefined'||qp.get('warmStreet')!=='0'
+  ?primeStreetMaterials():null;
+ try{renderFrame(0);}finally{removeMaterials?.();restoreDetails?.();}
  if(globalThis.CityView?.full&&renderer.getContext().isContextLost())
   throw Error('Graphics memory unavailable. Close other game tabs and reload.');
  if(globalThis.VerveLens){
@@ -1167,11 +1202,16 @@ async function boot(){globalThis.StreetLab?.start();resize();state='loading';set
  // upload as they arrive; unrelated requests must never gate entry.
  const fitting=new URLSearchParams(qp);
  fitting.set('study','player');
+ // Keep workshop playback and independent callers on the complete bake.
+ for(const flag of ['fitPack','fitNormals','cuffFit'])if(!fitting.has(flag))fitting.set(flag,'1');
+ if(!fitting.has('jacket'))fitting.set('jacket','live');
  // The live fitter can attach on any tick. Overlap the large fabric and
  // driving transfers with construction, keeping review routes deterministic.
  const fittedPlayer=PlayerStudy.prepare(fitting);
  const [anim,streetScene]=await Promise.all([
-  ld('models/anim_x.json'),StreetWardrobe.load(ld,!district)
+  ld('models/anim_x.json'),StreetWardrobe.load(ld,!district,{
+   cache:qp.get('crowdCache')==='1',lod:qp.get('crowdLod')==='1',channels:qp.get('crowdMaps')==='1'
+  })
  ]);
  setLoad('Rigging people…',.38);await yieldToBrowser();
  addAnimSource('x',anim,0,null);

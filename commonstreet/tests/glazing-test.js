@@ -276,3 +276,18 @@ run(`
  assert(mobile.matrix.elements[12]<beforeShot.elements[12],'wet closing resumes from the exact saved position');
  console.log('Sliding glazing: 24/30/60 Hz + stall, actor/parcel obstruction, passage, fracture, recovery and',layout.views.length,'Workshop views verified.');
 `);
+
+// A zero-count warm-up must use the same instancing attributes and leave
+// the pool invisible afterwards. Never hide an already visible fitting.
+{
+ const local=vm.createContext({THREE,scene:new THREE.Scene()});
+ vm.runInContext(read('js/buildings/glazing.js'),local);
+ const restore=local.Glazing.primeDetails();
+ const mesh=local.scene.children[0];
+ assert(mesh.instanceColor&&mesh.visible&&mesh.count===0);
+ restore();assert(!mesh.visible);
+ const again=local.Glazing.primeDetails();
+ assert.equal(local.scene.children.length,1);again();assert(!mesh.visible);
+ mesh.count=2;mesh.visible=true;assert.equal(local.Glazing.primeDetails(),undefined);
+ assert(mesh.visible&&mesh.count===2);
+}

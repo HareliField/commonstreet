@@ -2,7 +2,9 @@
  * the rest pose. Test the whole reach in world metres for each camera.
  * No actor, vehicle or light leaves the simulation or loses a tick. */
 globalThis.VerveCrowd=(()=>{
- if(!globalThis.VerveSite&&!globalThis.CityView?.full)return null;
+ const street=!!globalThis.DistrictTest&&!globalThis.CompactCity&&!globalThis.VerveSite&&
+  typeof qp!=='undefined'&&qp.get('streetPasses')!=='0'&&qp.get('streetCrowd')!=='0';
+ if(!street&&!globalThis.VerveSite&&!globalThis.CityView?.full)return null;
  const T=THREE,volume=new T.Frustum(),vp=new T.Matrix4(),body=new T.Sphere(),hidden=[];
  let shadow=null;
  function check(o,p,height,r){
@@ -38,5 +40,5 @@ globalThis.VerveCrowd=(()=>{
   for(const o of hidden)o.visible=true;
   hidden.length=0;shadow=null;
  }
- return {select,restore};
+ return {select,restore,street};
 })();

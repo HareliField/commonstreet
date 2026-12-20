@@ -265,6 +265,7 @@ globalThis.ResidentCast = (() => {
   function tick(dt, focus, limit) {
     clock += dt;
     if(globalThis.StreetWardrobe?.ready){
+      StreetWardrobe.sweep?.(dt,focus);
       for(const b of bindings.values()){
         const c=b.c;
         if(b.animate&&c.root.visible&&!c.body&&

@@ -75,3 +75,21 @@ async function test(){
  console.log('Opening block placement, camera, queues, missing asset, timeout and no time advance passed.');
 }
 test().catch(error=>{console.error(error);process.exitCode=1;});
+
+{
+ const {ctx}=fixture();
+ ctx.THREE=THREE;ctx.scene=new THREE.Scene();ctx.LENS={tailBrake:new THREE.MeshBasicMaterial({map:new THREE.Texture()})};
+ assert.equal(ctx.primeStreetMaterials(),undefined);
+ const lamp=ctx.cars[0].rearGlow=new THREE.Mesh(new THREE.PlaneGeometry(),new THREE.MeshBasicMaterial());
+ lamp.visible=false;
+ const count=lamp.geometry.drawRange.count;
+ const release=ctx.primeStreetMaterials();
+ assert.equal(ctx.scene.children.length,2);
+ assert(ctx.scene.children.every(m=>m.geometry.drawRange.count===0&&!m.frustumCulled));
+ assert.equal(ctx.scene.children[1].material,lamp.material);
+ let disposed=0;
+ ctx.scene.children[0].geometry.addEventListener('dispose',()=>disposed++);
+ release();
+ assert.equal(disposed,1);assert.equal(ctx.scene.children.length,0);
+ assert(!lamp.visible);assert.equal(lamp.geometry.drawRange.count,count);
+}

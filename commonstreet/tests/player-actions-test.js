@@ -5,7 +5,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const {THREE:T,wardrobe}=require('./player-wardrobe-test.js');
 const V=T.Vector3,world=node=>node.getWorldPosition(new V());
 const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
-async function fixture({analytic=false}={}){
+async function fixture({analytic=false,params=new URLSearchParams('study=player')}={}){
  const ctx=vm.createContext({THREE:T,window:{},console,PlayerWardrobe:wardrobe,TextDecoder,crypto:require('node:crypto').webcrypto});
  const run=(src,name)=>vm.runInContext(src,ctx,{filename:name});
  const load=name=>run(read(name),name);
@@ -44,7 +44,7 @@ async function fixture({analytic=false}={}){
  `);
  const p=ctx.player,study=ctx.PlayerStudy,h=ctx.Handling;
  let lab;
- await study.prepare(new URLSearchParams('study=player'),{preview:async options=>lab=await wardrobe.preview(options)});
+ await study.prepare(params,{preview:async options=>lab=await wardrobe.preview(options)});
  assert(study.info()?.loaded);
  const {PH,PROPS}=run('({PH,PROPS})');
  function frame(dt,pace=0){

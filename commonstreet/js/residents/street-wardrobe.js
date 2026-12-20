@@ -18,7 +18,8 @@ globalThis.StreetWardrobe=(()=>{
   const key=i*100+k;
   if(materials.has(key))return materials.get(key);
   const m=bodies[i].material.clone(),fabric=fabrics[i];
-  m.customProgramCacheKey=()=> 'street-cloth-v1';
+  const single=m.roughnessMap?.format===THREE.RedFormat;
+  m.customProgramCacheKey=()=>single?'street-cloth-r8':'street-cloth-v1';
   m.onBeforeCompile=s=>{
    Object.assign(s.uniforms,{
     coatDye:{value:new THREE.Color(colors[k][0]).convertSRGBToLinear()},
@@ -90,6 +91,8 @@ globalThis.StreetWardrobe=(()=>{
     roughnessFactor=mix(roughnessFactor,nap,tailoring.x*.83);
     roughnessFactor=mix(roughnessFactor,.83,tailoring.y*.78);
    `);
+   if(single)s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',
+    THREE.ShaderChunk.roughnessmap_fragment.replace('texelRoughness.g','texelRoughness.r'));
   };
   materials.set(key,m);return m;
  }
@@ -120,13 +123,164 @@ globalThis.StreetWardrobe=(()=>{
  }
  let loadBody,inFlight=0;
  const waiting=new WeakMap(),requested=new Set();
- async function load(ld,stream=false){
+ // Hold a lease on the body actually bound to the mesh. streetBody is the
+ // desired identity and can name an entirely different, still loading scan.
+ const leases=new WeakMap(),entries=new Map(),retryAt=new Map(),seen=new Set();
+ let eviction=false,lod=false,channels=false,clock=0,nextSweep=0,released=0,loads=0;
+ let idleLimit=0;
+ function release(c){
+  const lease=leases.get(c);
+  if(lease){
+   lease.entry.users.delete(lease);
+   if(!lease.entry.users.size)lease.entry.idle=clock;
+   leases.delete(c);
+  }
+  waiting.delete(c);
+ }
+ function own(c,i){
+  const entry=entries.get(i);
+  if(!entry||(!eviction&&!lod))return;
+  const lease={entry,ref:new WeakRef(c),tier:0};
+  entry.users.add(lease);leases.set(c,lease);
+ }
+ // Track distinct arrays and estimate texture storage separately. Do not
+ // charge shared vests for the same skeleton, morph or image twice.
+ function resources(i){
+  const geometries=new Set(),mats=new Set(),textures=new Set(),arrays=new Set();
+  const collect=o=>{if(o){geometries.add(o.geometry);mats.add(o.material);}};
+  collect(bodies[i]);collect(bodies[i].neck);
+  for(const g of entries.get(i).levels||[])geometries.add(g);
+  for(let k=0;k<colors.length;k++){
+   collect(vests.get(i*100+k));
+   const m=materials.get(i*100+k);if(m)mats.add(m);
+  }
+  for(const m of mats)for(const value of Object.values(m))if(value?.isTexture)textures.add(value);
+  for(const g of geometries){
+   for(const a of [g.index,...Object.values(g.attributes),...(g.morphAttributes.position||[])])
+    if(a)arrays.add(a.array.buffer);
+  }
+  let meshBytes=0,imageBytes=0;
+  for(const a of arrays)meshBytes+=a.byteLength;
+  for(const t of textures){
+   let w=t.image?.width,h=t.image?.height;
+   if(!w||!h)continue;
+   for(;;){
+    imageBytes+=t.isCompressedTexture?16*Math.ceil(w/4)*Math.ceil(h/4):w*h*(t.format===THREE.RedFormat?1:4);
+    if((w===1&&h===1)||(!t.generateMipmaps&&!t.mipmaps?.length))break;
+    w=Math.max(1,w>>1);h=Math.max(1,h>>1);
+   }
+  }
+  return {geometries,mats,textures,meshBytes,imageBytes};
+ }
+ function stats(){
+  let meshBytes=0,imageBytes=0,users=0;
+  const tiers=[0,0,0];
+  for(const [i,entry] of entries){
+   const r=resources(i);meshBytes+=r.meshBytes;imageBytes+=r.imageBytes;
+   for(const lease of entry.users){users++;tiers[lease.tier]++;}
+  }
+  return {eviction,lod,channels,loads,released,resident:entries.size,inFlight,meshBytes,
+   estimatedTextureBytes:imageBytes,users:eviction||lod?users:null,tiers:lod?tiers:null};
+ }
+ function sweep(dt,focus){
+  clock+=dt;
+  if((!eviction&&!lod)||clock<nextSweep)return;
+  nextSweep=clock+.5;
+  const unused=[];
+  let bytes=0;
+  for(const [i,entry] of entries){
+   if(requested.has(i))continue;
+   for(const lease of entry.users){
+    const c=lease.ref.deref();
+    if(!c){entry.users.delete(lease);continue;}
+    if(i<2||!eviction)continue;
+    // Never park seats, active encounters, mounted actors or visible people.
+    if(!c.root||c.root.visible||c.body||c.seated||c.residentPriority||c.residentTake||
+       c.root.parent!==scene||c.root.position.distanceToSquared(focus)<145*145){
+     lease.away=null;continue;
+    }
+    lease.away??=clock;
+    if(clock-lease.away>=3)fit(c,i,c.streetMesh.userData.outfit,true);
+   }
+   if(i<2||!eviction||entry.users.size||clock-entry.idle<2)continue;
+   const r=resources(i),size=r.meshBytes+r.imageBytes;
+   bytes+=size;unused.push({i,entry,r,size});
+  }
+  // An immediate revisit is more likely to repeat. Under pressure the byte
+  // cap wins. Otherwise allow these scans a longer grace period.
+  unused.sort((a,b)=>a.entry.idle-b.entry.idle);
+  for(const {i,entry,r,size} of unused){
+   if(bytes<=idleLimit&&clock-entry.idle<(entry.returned?30:8))continue;
+   if(entry.users.size)continue;
+   for(const g of r.geometries)g.dispose();
+   for(const m of r.mats)m.dispose();
+   for(const t of r.textures)t.dispose();
+   for(let k=0;k<colors.length;k++){vests.delete(i*100+k);materials.delete(i*100+k);}
+   entries.delete(i);bodies[i]=undefined;bytes-=size;released++;
+  }
+ }
+ // Pilot index sets use the exact original UVs, skin and morph attributes.
+ // Only swap the geometry object on that actor. Never mutate shared draw ranges.
+ const pilot={
+  0:'0c02fe75df5f3960c43a81703440e142d32df6500189bb66e099f6596e37a7c9',
+  22:'c4d96cbec6900b629c2ebc2b36dcb3d07594d9cfd7f059b402672e9260bbd877'
+ };
+ async function loadLevels(file,i,g){
+  if(!lod||!pilot[i]||!globalThis.crypto?.subtle)return;
+  try{
+   const raw=await new THREE.FileLoader().setResponseType('arraybuffer').loadAsync(file.replace('.glb','.lod.bin'));
+   const sha=async b=>new Uint8Array(await crypto.subtle.digest('SHA-256',b));
+   const hash=Array.from(await sha(raw),v=>v.toString(16).padStart(2,'0')).join('');
+   if(hash!==pilot[i])throw Error('Index checksum');
+   const p=g.attributes.position.array,index=g.index.array;
+   const input=new Uint8Array(p.byteLength+index.byteLength);
+   input.set(new Uint8Array(p.buffer,p.byteOffset,p.byteLength));
+   input.set(new Uint8Array(index.buffer,index.byteOffset,index.byteLength),p.byteLength);
+   const expected=new Uint8Array(raw,0,32);
+   if(!(await sha(input)).every((v,k)=>v===expected[k]))throw Error('Index source mismatch');
+   const split=new DataView(raw).getUint32(32,true),data=new Uint16Array(raw,36);
+   return [data.subarray(0,split),data.subarray(split)].map(a=>{
+    const level=new THREE.BufferGeometry();
+    for(const [name,attribute] of Object.entries(g.attributes))level.setAttribute(name,attribute);
+    level.morphAttributes.position=g.morphAttributes.position;
+    level.morphTargetsRelative=true;level.setIndex(new THREE.BufferAttribute(a,1));
+    return level;
+   });
+  }catch(e){console.warn('Keeping full street detail',file,e);}
+ }
+ function selectLevel(c){
+  const lease=leases.get(c),levels=lease?.entry.levels;
+  if(!levels||!c.root||typeof camera==='undefined'||!camera.isPerspectiveCamera)return;
+  const m=c.streetMesh,d=c.root.position.distanceTo(camera.position);
+  // Fraction of view height for an upright 1.8 m adult. Hysteresis avoids
+  // oscillation when a walker or the camera moves near a boundary.
+  const size=.9*camera.projectionMatrix.elements[5]/Math.max(.01,d);
+  const old=lease.tier;
+  const keep=c.root.parent!==scene||c.seated||c.body||c.hands||c.residentTake||c.residentPriority||
+   c.punch>=0||c.guard||c.aim>0||m.getObjectByName('PaddedVest')||waiting.has(c);
+  const near=old===0 ? .12 : .15,far=old===2 ? .053 : .04;
+  const tier=keep||size>near?0:size<far?2:1;
+  if(tier===old)return;
+  m.geometry=tier?levels[tier-1]:bodies[lease.entry.i].geometry;
+  lease.tier=tier;
+ }
+ async function load(ld,stream=false,options={}){
+  eviction=!!(stream&&options.cache&&typeof WeakRef!=='undefined');
+  lod=!!(options.lod&&typeof WeakRef!=='undefined');
+  channels=!!options.channels;
+  idleLimit=options.idleBytes??(typeof QUALITY!=='undefined'&&QUALITY.mobileAuto?16:48)*1048576;
   loadBody=async i=>{
-   const {scene}=await ld('assets/residents/coastal-cast/street/'+String(i+1).padStart(2,'0')+'.glb');
+   const file='assets/residents/coastal-cast/street/'+String(i+1).padStart(2,'0')+'.glb';
+   const {scene}=await ld(file);
    const mesh=scene.getObjectByName('StreetBody');
    const neck=scene.getObjectByName('RibbedNeck');
    if(neck)mesh.neck=neck;
-   folds(mesh);bodies[i]=mesh;
+   const levels=await loadLevels(file,i,mesh.geometry);
+   if(channels)globalThis.CityTextures?.packRoughness?.(mesh.material);
+   folds(mesh);
+   for(const g of levels||[])g.morphAttributes.position=mesh.geometry.morphAttributes.position;
+   bodies[i]=mesh;entries.set(i,{i,levels,users:new Set(),idle:clock,returned:seen.has(i)});
+   seen.add(i);loads++;
   };
   for(let i=0;i<(stream?2:28);i+=2)await Promise.all([loadBody(i),loadBody(i+1)]);
   return bodies[0].parent;
@@ -139,14 +293,15 @@ globalThis.StreetWardrobe=(()=>{
   const {i,k}=target;
   if(bodies[i])return fit(c,i,k);
   const mobile=typeof QUALITY!=='undefined'&&QUALITY.mobileAuto;
-  if(inFlight>=(mobile?1:2)||requested.has(i))return;
+  if(inFlight>=(mobile?1:2)||requested.has(i)||clock<retryAt.get(i))return;
   // The simulation also animates walkers a block away. Only start new
   // transfers near the viewer, including when riding in a vehicle.
   if(typeof camera!=='undefined'&&c.root.parent===scene&&
      c.root.position.distanceToSquared(camera.position)>(mobile?22:48)**2)return;
   requested.add(i);inFlight++;
-  loadBody(i).catch(error=>console.warn('Using shared street body',i+1,error))
-   .finally(()=>{inFlight--;});
+  loadBody(i).catch(error=>{
+   retryAt.set(i,clock+10);console.warn('Using shared street body',i+1,error);
+  }).finally(()=>{requested.delete(i);inFlight--;});
  }
  function nodes(model){
   if(aliases.has(model))return aliases.get(model);
@@ -303,14 +458,16 @@ globalThis.StreetWardrobe=(()=>{
   const result={geometry:g,material:m};
   vests.set(key,result);return result;
  }
- function fit(c,i,k){
+ function fit(c,i,k,park=false){
   const mesh=c.model.getObjectByName('StreetBody');
   c.streetMesh=mesh;
   const assigned=i;
-  if(!bodies[i]){
+  release(c);
+  if(park||!bodies[i]){
    waiting.set(c,{i,k});
    i=i>=22&&i<=26?0:officers.includes(i)?1:i%2;
   }else waiting.delete(c);
+  own(c,i);
   mesh.geometry=bodies[i].geometry;
   mesh.material=finish(i,k);
   mesh.userData={streetBody:assigned+1,outfit:k,fabric:fabrics[i]};
@@ -389,6 +546,7 @@ globalThis.StreetWardrobe=(()=>{
  const direction=new THREE.Vector3(),turn=new THREE.Quaternion();
  function pose(c,spd,dt){
   refine(c);
+  if(lod)selectLevel(c);
   const mesh=c.streetMesh;
   if(!mesh)return;
   const attack=c.punch>=0,guard=!!c.guard||attack;
@@ -436,13 +594,13 @@ globalThis.StreetWardrobe=(()=>{
   soles.set(g,result);return result;
  }
  function footing(c){
-  const mesh=c.streetMesh,initial=mesh.geometry,points=solePoints(initial);
+  const mesh=c.streetMesh;
   const inverse=new THREE.Matrix4(),matrix=new THREE.Matrix4(),local=new THREE.Quaternion();
   const up=new THREE.Vector3(),align=new THREE.Quaternion(),world=new THREE.Quaternion();
   return ()=>{
    const take=c.residentTake;
    if(c.body||c.seated||c.hands||take&&['get_up','climb_ladder','sit_rise','step_over'].includes(take.key))return;
-   const solesNow=mesh.geometry===initial?points:solePoints(mesh.geometry);
+   const solesNow=solePoints(mesh.geometry);
    c.model.updateWorldMatrix(true,false);
    inverse.copy(c.model.matrixWorld).invert();
    let floor=Infinity;
@@ -488,5 +646,5 @@ globalThis.StreetWardrobe=(()=>{
    cloth.update(dt);
   };
  }
- return {load,dress,fit,officers,listed:id=>placements.has(id),get population(){return placements.size;},populate,distribute,stance,pose,motion,nodes,get ready(){return !!(bodies[0]&&bodies[1]);}};
+ return {load,dress,fit,release,sweep,stats,officers,listed:id=>placements.has(id),get population(){return placements.size;},populate,distribute,stance,pose,motion,nodes,get ready(){return !!(bodies[0]&&bodies[1]);}};
 })();

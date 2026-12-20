@@ -28,7 +28,15 @@ globalThis.CityView=(()=>{
   if(QUALITY.level!==2||globalThis.VerveShells)return;
   if(!(district?.key==='cape'&&globalThis.FittedHomes||
        district?.key==='pier'&&globalThis.CoastalSwellReview||
-       district?.key==='water'&&globalThis.SupplyReview))return;
+       district?.key==='water'&&globalThis.SupplyReview)){
+   // Ordinary one-street visits used to redraw the entire sun map on
+   // every High frame. Share the city's projection and refresh checks.
+   if(district&&!globalThis.CompactCity&&!globalThis.VerveSite&&!globalThis.VerveFrame&&
+      typeof qp!=='undefined'&&qp.get('streetPasses')!=='0')
+    await Promise.all(['streets/verve/render-budget','streets/verve/crowd']
+     .map(name=>loadPass(name).catch(error=>console.warn(error))));
+   return;
+  }
   coastalReview=true;
   await Promise.all(['bounds','shells','fitting-view','shade'].map(name=>new Promise((resolve,reject)=>{
    const script=document.createElement('script');

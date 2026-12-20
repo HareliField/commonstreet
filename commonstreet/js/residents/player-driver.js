@@ -29,7 +29,7 @@ globalThis.PlayerDriver=(()=>{
      surface:new Int16Array(bytes,offset+floats*4,stride/2-2*floats)};
    });
    const backup=new Float32Array(ids.length*3);
-   for(let j=0;j<ids.length;j++)backup.set(p.array.subarray(ids[j]*3,ids[j]*3+3),j*3);
+
    const head=lab.root.getObjectByName('Bip01_Head'),neutral=new THREE.Matrix4(),nod=new THREE.Matrix4();
    let last=NaN,active=null;
    function reset(){
@@ -42,6 +42,9 @@ globalThis.PlayerDriver=(()=>{
     const track=meta.tracks[key],angle=car.steeringWheel?.rotation.z;
     if(!track||!Number.isFinite(angle)||Math.abs(angle)>track.limit+.0001){reset();return false;}
     if(active!==key||angle!==last){
+     // A background load may finish with the fingers holding an object.
+     // Snapshot only after the live fitter has released the previous grip.
+     if(!active)for(let j=0;j<ids.length;j++)backup.set(p.array.subarray(ids[j]*3,ids[j]*3+3),j*3);
      active=key;last=angle;
      const k=THREE.MathUtils.clamp((1+angle/track.limit)*track.half,0,track.half*2);
      const i=Math.min(Math.floor(k),track.half*2-1);
@@ -60,6 +63,17 @@ globalThis.PlayerDriver=(()=>{
      for(const part of layers){
       const g=part.geometry,pos=g.attributes.position,buffer=pos.array;
       for(let j=0;j<buffer.length;j++,at++)buffer[j]=lo*u[at]+hi*v[at];
+      // Retract the last five sleeve rings toward the elbow after
+      // interpolation. Work from the wrist back so each source ring is
+      // still the original sample. A held wheel never accumulates a shift.
+      if(lab.easeCuffs&&part.name==='Field')for(const {start,count,rows} of part.userData.hoops){
+       // The lower roadster rim brings the cuff closer to the lap.
+       const step=count*3,retreat=key==='roadster' ? .40 : .36;
+       for(let j=rows-1;j>=rows-5;j--){
+        const amount=retreat*((j-rows+6)/5)**1.5,begin=(start+j*count)*3;
+        for(let k=begin;k<begin+step;k++)buffer[k]+=amount*(buffer[k-step]-buffer[k]);
+       }
+      }
       pos.needsUpdate=true;g.computeVertexNormals();
      }
      for(let j=0;j<ids.length;j++){
@@ -79,7 +93,7 @@ globalThis.PlayerDriver=(()=>{
     lab.root.updateWorldMatrix(true,false);lab.root.updateMatrixWorld(true);
     return true;
    }
-   return {apply,reset,tracks:meta.tracks,digest:hash};
+   return {apply,reset,tracks:meta.tracks,digest:hash,bytes:bytes.byteLength};
   }catch(error){
    console.warn('Driver motion table unavailable. Using the live fitting.',error);
    return null;

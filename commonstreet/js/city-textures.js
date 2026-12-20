@@ -16,6 +16,33 @@ globalThis.CityTextures=(()=>{
   g.drawImage(image,0,0,c.width,c.height);
   sources.set(c,image.width*image.height);resized++;return c;
  }
+ // Opaque street scans have zero metallic response. On the uncompressed
+ // WebGL2 path keep the original roughness byte from the green channel.
+ // Never read back a compressed texture or change the artist's source.
+ let packedMaps=0,baseBytesSaved=0;
+ function packRoughness(m){
+  const t=m.roughnessMap,img=t?.image;
+  if(!t||m.metalness!==0||m.metalnessMap!==t||t.isCompressedTexture||
+     t.isDataTexture||!renderer.capabilities.isWebGL2||!img?.width||img.width>512||img.height>512||
+     t.encoding!==THREE.LinearEncoding||!THREE.ShaderChunk.roughnessmap_fragment.includes('texelRoughness.g'))return;
+  const w=img.width,h=img.height;
+  try{
+   // Images already within the size cap bypass fit's resize canvas.
+   const canvas=img.getContext?img:document.createElement('canvas');
+   if(canvas!==img){canvas.width=w;canvas.height=h;}
+   const context=canvas.getContext('2d',{willReadFrequently:true});
+   if(canvas!==img)context.drawImage(img,0,0);
+   const pixels=context.getImageData(0,0,w,h).data;
+   if(canvas!==img)canvas.width=canvas.height=0;
+   const data=new Uint8Array(w*h);
+   for(let i=0;i<data.length;i++)data[i]=pixels[4*i+1];
+   const map=new THREE.DataTexture(data,w,h,THREE.RedFormat,THREE.UnsignedByteType);
+   for(const key of ['name','flipY','magFilter','minFilter','wrapS','wrapT','generateMipmaps','anisotropy'])map[key]=t[key];
+   map.needsUpdate=true;
+   m.roughnessMap=map;m.metalnessMap=null;
+   packedMaps++;baseBytesSaved+=3*data.length;
+  }catch{ /* Inaccessible or unsupported canvas. Keep the original sampler. */ }
+ }
  function artwork(){
   const loader=new THREE.TextureLoader(),load=loader.load.bind(loader);
   loader.load=(url,done,progress,error)=>load(url,t=>{
@@ -206,5 +233,5 @@ globalThis.CityTextures=(()=>{
    return {name:'CityTextureCache'};
   });
  }
- return {prepare,attach,surface,artwork,fit,before,sourcePixels:image=>sources.get(image),trim:()=>materials.clear(),get blocked(){return blocked;},stats:()=>({loaded,bytes,rawBytes,discarded,codec,resized,failed})};
+ return {prepare,attach,surface,artwork,fit,packRoughness,before,sourcePixels:image=>sources.get(image),trim:()=>materials.clear(),get blocked(){return blocked;},stats:()=>({loaded,bytes,rawBytes,discarded,codec,resized,failed,packedMaps,baseBytesSaved})};
 })();

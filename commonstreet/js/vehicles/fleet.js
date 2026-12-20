@@ -207,6 +207,7 @@ function updateTurnLamps(c,t){
 
 function removeSeatedDriver(c){
  if(!c.seatedDriver)return;
+ globalThis.StreetWardrobe?.release?.(c.seatedDriver);
  globalThis.ResidentCast?.unbind(c.seatedDriver);
  const {model}=c.seatedDriver;
  c.mesh.remove(model);

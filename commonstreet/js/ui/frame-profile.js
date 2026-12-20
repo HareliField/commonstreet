@@ -93,12 +93,16 @@
     p.ms=round(p.ms/n);p.calls=Math.round(p.calls/n);p.tris=Math.round(p.tris/n);
    }
    return {frames:n,stages,passes,minimumFps2s:minimumTwoSeconds(rows),seconds:round(seconds),fps:seconds?round(n/seconds):null,
-    slowerThan24:ms.filter(v=>v>1000/24).length,slowerThan30:ms.filter(v=>v>1000/30).length,
+    over50ms:ms.filter(v=>v>50).length,over100ms:ms.filter(v=>v>100).length,slowerThan24:ms.filter(v=>v>1000/24).length,slowerThan30:ms.filter(v=>v>1000/30).length,
     slowerThan50:ms.filter(v=>v>20).length,over60Budget:ms.filter(v=>v>1000/60).length,p50:at(.5),p95:at(.95),p99:at(.99),worst:at(1),
     update:round(sum('update')/n),draw:round(sum('draw')/n),
     calls:Math.round(sum('calls')/n),triangles:Math.round(sum('tris')/n)};
   }
-  const summary={active,truncated,settings:segments.map(s=>({...s})),
+  // Sample ownership once per report, never in the frame loop. These byte
+  // counts describe the tracked arrays, not total browser or GPU memory.
+  const wardrobe={player:globalThis.PlayerStudy?.info?.(),street:globalThis.StreetWardrobe?.stats?.(),
+    textures:globalThis.CityTextures?.stats?.(),renderer:{...renderer.info.memory}};
+  const summary={active,truncated,wardrobe,settings:segments.map(s=>({...s})),
    all:summarizeRange(rows),warm:summarizeRange(rows.filter(r=>!r.warming))};
   if(limit){
    summary.rows=rows.slice(offset,offset+limit).map(r=>({...r,resources:r.resources?{...r.resources}:undefined,stages:{...r.stages},

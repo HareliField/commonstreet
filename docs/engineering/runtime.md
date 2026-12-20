@@ -44,6 +44,37 @@ The overlay is a rolling window. To measure **the entire run**, use `?profile=1&
 
 The overlay and the exported summaries include the lowest frame rate over a continuous two-second window. The field `minimumFps2s` counts completed frames in each window and divides by two. A pause or a change of dimensions starts a separate sequence. If no sequence lasts two seconds, the result is null. A two-second window with no completed frames scores zero. Check `worst` alongside this metric because a single long frame can interrupt movement even when the average looks good.
 
+### Comparing player and crowd costs
+
+Use the same entrance, viewport, weather, camera, activity and input on both runs. Do not use `bench=before` for a wardrobe comparison because that also changes the texture policy. The runtime prepares the fitted player for city play even when a study parameter is supplied. The original player remains a failure fallback. District checks wait for the fit and start with all 28 street bodies. Full-city play downloads two street templates first and refines nearby actors. Check ordinary Play separately for startup.
+
+| Independent URL parameter | Behavior |
+| --- | --- |
+| `fitPack=0` | Revert from the default [city subset](../../commonstreet/assets/residents/coastal-player/gameplay.bin) to the complete fabric recording. The workshop always uses the complete version. |
+| `fitNormals=0` | Recompute garment normals after each intermediate write. The default completes the final shading update before leaving the fitted player tick. |
+| `fitDriver=late` | Trial loading near a compatible car. An occupied seat stays on live fitting if the table arrives late. The default waits for verified steering before attaching the player. |
+| `crowdCache=1` | Trial eviction in the streamed full city. Both fallback bodies, active users and pending scans stay protected. Hidden distant actors can return to a fallback and retain their intended outfit. The temporary idle allowance is 16 MiB on Mobile Auto and 48 MiB otherwise. Revisited scans have longer grace within that allowance. |
+| `crowdLod=1` | Trial distance index sets on street scans 01 and 23. Full vertex streams stay allocated. Return to close view to check full detail. |
+| `crowdMaps=1` | Trial single-channel roughness for eligible nonmetallic street materials after canvas resizing on WebGL2. Compressed textures keep their existing representation. |
+
+Use `profile=1&agent=1` with a timed clock. The `wardrobe` section of the report samples current resources when requested. It lists player pack and steering bytes, resident mesh buffers, estimated texture bytes, cumulative load and release counts, and renderer counts. The texture cache's own counters are cumulative. Neither estimates nor renderer counts are total process or GPU memory. The timing summary includes `over50ms` and `over100ms`. Retain the raw frames and check the warmup and truncation flags.
+
+After changing the expanded player recording run `node commonstreet/tools/art/pack-gameplay.cjs` from the repository root, update the expected digest in [player-wardrobe.js](../../commonstreet/js/residents/player-wardrobe.js) and verify with `--check`. City playback consumes idle, walk, run and agree. Retain both shirt layers, loop corrections, ground, eyes and skeleton data. Extend the subset before introducing another city clip. Missing or incorrect subsets fall back to the complete recording. The [index generator](../../commonstreet/tools/art/street-indices.cjs) uses the tools package's meshoptimizer dependency. After regenerating pilot indices update both digests in [street-wardrobe.js](../../commonstreet/js/residents/street-wardrobe.js) and verify with `--check`.
+
+Run `node commonstreet/tests/player-budget-test.js`, `node commonstreet/tests/street-textures-test.js` and `node commonstreet/tests/street-budget-test.js`. To isolate memory, run one fresh process per configuration such as `node --expose-gc commonstreet/tests/street-budget-test.js commonstreet '{"cache":true}'` and repeat with `'{}'`. These tests stub texture decoding. Compare live GPU and visual behavior separately.
+
+### Jacket motion and first-use stalls
+
+The fitted player uses the [recorded surface](../../commonstreet/js/residents/player-wardrobe.js), then [action fitting](../../commonstreet/js/residents/player-actions.js), then the [outer hem](../../commonstreet/js/residents/player-study.js). The hem has 49 spring displacements along the lower edge, distributed over ten rows of the jacket. A 120 Hz step uses the local wind, speed, acceleration and heading. The open panels have independent ends. During handling, falling and mounting, a shaped back panel provides waistband clearance. Dismounts suppress free motion until the transfer finishes. This is a bounded approximation. It does not solve every fabric collision. The recorded driver adjusts the last five rings of each sleeve only when a new steering pose is applied. Workshop playback and other residents retain their original motion.
+
+The city defaults to `jacket=live` and `cuffFit=1`. Use `jacket=fit` to inspect the fit without springs or `jacket=off&cuffFit=0` for the previous shape. The moving hem needs the default final normal pass. `fitNormals=0` also turns it off. `surfaceNormals=0` keeps the same final pass with Three.js arithmetic. Compare the visible outfit, steering, release from equipment, quick turns and a tab switch. Run `node commonstreet/tests/jacket-motion-test.js` for rate, reset, hand and hold checks.
+
+[Window fittings](../../commonstreet/js/buildings/glazing.js) submit a zero-count instanced mesh in the opening render when no nearby sash is active. It prepares the real material and instance colour buffer without advancing the game. Test `warmGlass=0` to measure first use instead. In ordinary High district previews, `streetPasses=0` disables reuse of the city's reflection and sun scheduling. Dedicated review modes and the full city already have separate scheduling. Compare timing files at the same drawing-buffer size. Check the program count and first-use submission time in addition to frame rate. A long interval outside JavaScript may have other causes.
+
+The opening preview also prepares the brake light, rear glow and existing street furniture finish with a zero draw range. Use `warmStreet=0` to skip this preparation. In an ordinary district on High, `streetCrowd=0` disables per-camera actor culling and the associated busy-frame policy. Active shadow passes without a complete combined projection retain all casters. The logical crowd and vehicle simulation continue throughout.
+
+At exactly 1920 × 1080 the [recorder](../../commonstreet/js/ui/motion-capture.js) prefers AVC level 4.0 at 30 Hz. Add `filmRate=60` to request up to 60 Hz with AVC level 4.2 if available. The game still renders at the speed of the device. Other sizes keep their existing codec order. Verify decoded timestamps and duration, especially on fallback encoders. Use `node commonstreet/tests/motion-capture-test.js` for codec and recording limit checks.
+
 ### Repeating a drive
 
 The optional frame meter starts a fresh capture for a timed clock or a film. The `stages` entries report average and peak JavaScript milliseconds per frame and the mean in intervals slower than 30 fps. A step split into multiple substeps counts all of them. The few milliseconds spent submitting a render are separate from these CPU sections. A slow interval can also reflect the GPU, encoder or system scheduling.

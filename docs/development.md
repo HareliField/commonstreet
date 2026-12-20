@@ -108,6 +108,8 @@ Run the relevant command below from `commonstreet/`. These scripts exercise spec
 | South displays, brackets, cabinet support and approach | `node tests/market-frontage-test.js` |
 | [Market Flats and Tidewater service routes](engineering/verve-review.md#market-flats-and-tidewater) | `node tests/supply-review-test.js` |
 | Water plant, wharf buildings, ground and wheel contacts | `node tests/waterworks-test.js`, `node tests/repair-yard-test.js`, `node tests/microclimate-test.js`, `node tests/wheel-query-test.js` |
+| [Jacket motion, steering cuffs and street warm-up](engineering/runtime.md#jacket-motion-and-first-use-stalls) | `node tests/jacket-motion-test.js`, `node tests/glazing-test.js`, `node tests/frame-test.js` |
+| [Fitted player playback, streamed scans and distance meshes](engineering/runtime.md#comparing-player-and-crowd-costs) | `node tests/player-budget-test.js`, `node tests/street-budget-test.js` |
 | [Character studio](../commonstreet/player-studio.html), anatomical controls, mirrored adjustments and extra joints | `node tests/player-studio-test.js`, `node tests/player-anatomy-test.js`, `node tests/player-shoulders-test.js`, `node tests/player-mirror-test.js`, `node tests/player-atlas-test.js` |
 | Original studio motion and playable player fit | `node tests/player-wardrobe-test.js`, `node tests/player-study-test.js`, `node tests/player-fit-test.js` |
 | Aim controls and camera | `node tests/aim-view-test.js`, `node tests/follow-camera-test.js` |

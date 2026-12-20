@@ -13,7 +13,14 @@ globalThis.MotionCapture=(()=>{
   // Large nonstandard captures can report success from the AVC encoder
   // with a corrupt first intra frame. Prefer VP8 for these inspection sheets.
   if(profile==='1F')choices.unshift('video/mp4;codecs=avc1.42E01F');
+  // Standard 1080p fits level 4.0 at 30 Hz. Avoid software VP8 backlog
+  // during real-time game capture when AVC is available.
+  else if(canvas.width===1920&&canvas.height===1080)choices.unshift('video/mp4;codecs=avc1.42E028');
   else if(profile)choices.push('video/mp4;codecs=avc1.42E0'+profile);
+  // Optional 1080p review at up to 60 real source frames per second.
+  // Level 4.2 covers this rate. Fall back to the standard recorder if absent.
+  if(canvas.width===1920&&canvas.height===1080&&typeof qp!=='undefined'&&qp.get('filmRate')==='60')
+   choices.unshift('video/mp4;codecs=avc1.42E02A');
   return choices.find(type=>MediaRecorder.isTypeSupported(type));
  }
  function session(canvas,save,status){
@@ -36,7 +43,8 @@ globalThis.MotionCapture=(()=>{
    type=format(canvas);
    if(!type)throw Error('No compatible video format for this canvas size.');
    reset();
-   const stream=canvas.captureStream(30);
+   const fast=type.endsWith('42E02A');
+   const stream=canvas.captureStream(fast?60:30);
    const close=()=>stream.getTracks().forEach(t=>t.stop());
    const pieces=[];
    let timer,bytes=0,finished=false;

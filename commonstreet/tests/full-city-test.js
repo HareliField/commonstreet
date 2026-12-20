@@ -281,3 +281,37 @@ passes().catch(e=>{console.error(e);process.exitCode=1;});
  assert(clipped>=30&&tested>30000);
  console.log('Distant sea reflects every sampled row and wave offset.',{clipped,tested});
 }
+
+// The single-street budget reuses only valid captures, with a tighter sun
+// interval than the full city. Review and compact modes own their loaders.
+{
+ const local=vm.createContext({THREE:T,QUALITY:{level:2},DistrictTest:{key:'bank'},
+  qp:new URLSearchParams('district=bank&q=2'),helis:[],climateUniforms:{uWetness:{value:0}}});
+ vm.runInContext(code('streets/verve/render-budget'),local);
+ const budget=local.VerveFrame;
+ assert(budget.sunlight(0,0));assert(!budget.sunlight(.02,.02));assert(budget.sunlight(.05,.05));
+ const cam=new T.PerspectiveCamera(58,1.6,.1,900);
+ const last={eye:cam.position.clone(),orientation:cam.quaternion.clone(),cam:cam.clone(),last:1,front:face};
+ assert(!budget.glass(last,cam,1.03,face,false));
+ assert(budget.glass(last,cam,1.03,{...face},false));
+ cam.rotation.y=.3;assert(budget.glass(last,cam,1.03,face,true));
+}
+
+{
+ const eye=new T.PerspectiveCamera(58,1.6,.1,800),stage=new T.Scene();
+ const actor=z=>{const root=new T.Group();root.position.z=z;stage.add(root);return {c:{root}};};
+ const front=actor(-12),back=actor(14),down=actor(13);down.c.body={};
+ const local=vm.createContext({THREE:T,scene:stage,QUALITY:{level:2},DistrictTest:{key:'bank'},
+  qp:new URLSearchParams('district=bank&q=2'),peds:[front,back,down],cars:[]});
+ vm.runInContext(code('streets/verve/crowd'),local);
+ const crowd=local.VerveCrowd;
+ assert(crowd.street);eye.updateMatrixWorld();
+ // With no combined sun projection every shadow caster must be retained.
+ crowd.select(stage,eye,true);assert(back.c.root.visible);crowd.restore();
+ crowd.select(stage,eye,false);
+ assert(front.c.root.visible&&!back.c.root.visible&&down.c.root.visible);
+ crowd.restore();assert(back.c.root.visible);
+ eye.rotation.y=Math.PI;eye.updateMatrixWorld();
+ crowd.select(stage,eye,false);assert(!front.c.root.visible&&back.c.root.visible);
+ crowd.restore();assert(front.c.root.visible);
+}

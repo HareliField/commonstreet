@@ -391,6 +391,21 @@ globalThis.Glazing=(()=>{
   }
   return {mesh,fill};
  }
+ // The first lit instance previously compiled the coloured box shader
+ // mid-stride. Submit the actual material with zero instances during the
+ // opening render. Retain the same buffers for the first nearby window.
+ function primeDetails(){
+  if(!fittings){
+   fittings=detailBatch(1536);
+   fittings.mesh.setColorAt(0,new T.Color());
+   fittings.fill([]);
+   scene.add(fittings.mesh);
+  }
+  const mesh=fittings.mesh,wasVisible=mesh.visible;
+  if(mesh.count)return;
+  mesh.visible=true;
+  return ()=>{mesh.visible=wasVisible;};
+ }
  function step(pos){
   maintenance();
   // A close camera and the walker share a bounded pool. A cutaway/debug
@@ -535,5 +550,5 @@ globalThis.Glazing=(()=>{
   advance:(root,dt,index)=>root.userData.advance(dt,index),
   beginProof:root=>root.userData.beginProof()
  }};
- return {strike,layouts,frame,reflectors,syncProxy,bind,removeLite,surface,blocked,step,invalidate};
+ return {primeDetails,strike,layouts,frame,reflectors,syncProxy,bind,removeLite,surface,blocked,step,invalidate};
 })();

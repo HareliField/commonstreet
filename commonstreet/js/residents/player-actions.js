@@ -56,6 +56,28 @@ globalThis.PlayerActions=(()=>{
    const ids=[...new Set(m.geometry.index.array)].filter((_,k)=>name!=='Body'||k%10===0);
    return {m,ids};
   });
+  // Match the r128 boneTransform arithmetic and sample order. A fall used
+  // to multiply the same two joint matrices for every weighted corner.
+  const palette=bones.map(()=>new M()),rawPoint=new V(),weighted=new V(),sample=new V();
+  function floorMinimum(){
+   let low=Infinity;
+   for(const {m,ids} of supports){
+    const {position,skinIndex,skinWeight}=m.geometry.attributes;
+    const {bones,boneInverses}=m.skeleton;
+    for(let i=0;i<bones.length;i++)palette[i].multiplyMatrices(bones[i].matrixWorld,boneInverses[i]);
+    for(const i of ids){
+     rawPoint.fromBufferAttribute(position,i).applyMatrix4(m.bindMatrix);
+     weighted.setScalar(0);
+     for(let k=i*4;k<i*4+4;k++){
+      const weight=skinWeight.array[k];
+      if(weight)weighted.addScaledVector(sample.copy(rawPoint).applyMatrix4(palette[skinIndex.array[k]]),weight);
+     }
+     const y=weighted.applyMatrix4(m.bindMatrixInverse).applyMatrix4(m.matrixWorld).y;
+     if(y<low)low=y;
+    }
+   }
+   return low;
+  }
   let mode='',elapsed=0,oneHand=false,lift=0,gripOffset=0,bottle=false;
   let guard=0;
   let seatedAngle=NaN,waiting=0,seatPose=null;
@@ -119,7 +141,7 @@ globalThis.PlayerActions=(()=>{
     fit(model,next,p,cycle,site);
    }
    transfers.save();
-   if(!next)return {...sample,transition:transferring||sample.transition};
+   if(!next)return {...sample,leaving:transferring,transition:transferring||sample.transition};
    const state={...sample,motion:next,time:elapsed,entering:transferring,transition:transferring||sample.transition};
    seatPose=next==='driver'?state:null;
    return state;
@@ -553,23 +575,23 @@ globalThis.PlayerActions=(()=>{
    }
    if(touch.length)hands.fit(touch,result);
    if(support)kneePad.fit(result,support);
-   layers(delta,base[0],result[0],sk.boneInverses[0],lab.actionLayers,origin,result,cuffs,settle,mode==='driver',support);
+   layers(delta,base[0],result[0],sk.boneInverses[0],lab.actionLayers,origin,result,cuffs,settle,mode==='driver',support,lab.batching);
    lab.root.updateMatrixWorld(true);
    if(floor!==null){
     const up=new V(0,1,0).transformDirection(local);
     // A one-way correction keeps the visible shell clear of the floor.
     // The rigid bodies continue to settle and determine the recovery point.
-    const ground=floor+lab.root.parent.position.y,v=new V();
-    let low=Infinity;
-    for(const {m,ids} of supports)for(const i of ids)
-     low=Math.min(low,m.boneTransform(i,v).applyMatrix4(m.matrixWorld).y);
+    const ground=floor+lab.root.parent.position.y,low=floorMinimum();
     if(low<ground){
      lab.root.position.addScaledVector(up,Math.min(1.25,ground-low));
      lab.root.updateMatrixWorld(true);
     }
    }
   }
-  return {step,reset};
+  return {step,reset,acceptDriver(table){
+   if(mode==='driver')return false;
+   driver=table;return true;
+  }};
  }
 
  // The trouser panel can fold against the bed during the kneel. Compress
@@ -809,7 +831,7 @@ globalThis.PlayerActions=(()=>{
  // Recorded cloth is expressed relative to joint zero. Carry each displayed
  // material point through its own original joint influences, then put it
  // back into the adjusted root frame for the ordinary GPU skinning pass.
- function layers(delta,base,posed,bind,layers,origin,result,cuffs,settle,driver,support){
+ function layers(delta,base,posed,bind,layers,origin,result,cuffs,settle,driver,support,batching){
   const before=new M().multiplyMatrices(base,bind);
   const after=new M().multiplyMatrices(posed,bind).invert();
   const changes=delta.map(m=>new M().multiplyMatrices(after,m).multiply(before));
@@ -857,7 +879,7 @@ globalThis.PlayerActions=(()=>{
      v.applyMatrix4(after);pos.setXYZ(i,v.x,v.y,v.z);
     }
    }
-   pos.needsUpdate=true;g.computeVertexNormals();
+   pos.needsUpdate=true;if(!batching)g.computeVertexNormals();
   }
  }
  // Project the visible forearm into the sleeve's own cross-section.
@@ -886,10 +908,12 @@ globalThis.PlayerActions=(()=>{
    if(!source[index].has(key)||source[index].get(key).r<r)
     source[index].set(key,{id,v:new V(),r});
   }
-  const raw=new V(),tmp=new V();
+  const raw=new V(),tmp=new V(),abs=Math.abs,max=Math.max;
+  const matrix=bind.map(()=>new M()),widths=new Float64Array(24);
+  const advance=Array.from({length:24},(_,i)=>.054*smooth(9,23,i));
   return (arm,wrist,dir,result,driver)=>{
-   const matrix=result.map((m,i)=>new M().multiplyMatrices(m,body.skeleton.boneInverses[i]));
-   const widths=new Float64Array(24);
+   for(let i=0;i<matrix.length;i++)matrix[i].multiplyMatrices(result[i],body.skeleton.boneInverses[i]);
+   widths.fill(0);
    if(driver)widths.points=Array.from({length:24},()=>[]);
    for(const {id,v} of source[arm===36?0:1].values()){
     raw.fromBufferAttribute(p,id);v.setScalar(0);
@@ -900,9 +924,9 @@ globalThis.PlayerActions=(()=>{
     if(distance<-.17||distance>(driver?.044:.008))continue;
     const radius=v.addScaledVector(dir,-distance).length();
     for(let j=18;j<24;j++){
-     const offset=Math.abs(distance+.025+(23-j)*.021-(driver?.054*smooth(9,23,j):0));
+     const offset=abs(distance+.025+(23-j)*.021-(driver?advance[j]:0));
      if(driver&&offset<.021)widths.points[j].push(v);
-     if(offset<.02)widths[j]=Math.max(widths[j],radius+.003-.32*Math.max(0,offset-.008));
+     if(offset<.02)widths[j]=max(widths[j],radius+.003-.32*max(0,offset-.008));
     }
    }
    return widths;
@@ -972,6 +996,7 @@ globalThis.PlayerActions=(()=>{
   if(!strength)return;
   const wrist=cuffs(arm,c,e,result,driver);
   const radial=new V(),q=new V(),center=new V(),roll=new Q();
+  const upper=swing(oldD,d).multiply(torso),min=Math.min,max=Math.max;
   for(let j=3;j<rows;j++){
    const offset=start+j*count;
    const amount=strength*smooth(3,9,j);
@@ -989,7 +1014,7 @@ globalThis.PlayerActions=(()=>{
     tangent.multiplyScalar(Math.cos(angle)).addScaledVector(inward,Math.sin(angle)).normalize();
    }
    const source=old.clone().lerp(oldFore,t).normalize();
-   const upper=swing(oldD,d).multiply(torso);
+   const minWidth=.056-.008*smooth(15,22,j),near=smooth(17,22,j);
    roll.setFromUnitVectors(source.clone().applyQuaternion(upper),tangent).multiply(upper);
    center.setScalar(0);
    for(let i=offset;i<offset+count;i++)center.add(q.fromArray(raw,3*i).applyMatrix4(before));
@@ -997,18 +1022,17 @@ globalThis.PlayerActions=(()=>{
    for(let i=offset;i<offset+count;i++){
     radial.fromArray(raw,3*i).applyMatrix4(before).sub(center).projectOnPlane(source).applyQuaternion(roll);
     const length=radial.length();
-    let width=clamp(length,.056-.008*smooth(15,22,j),.078);
+    let width=clamp(length,minWidth,.078);
     if(driver&&j>=18){
      // A driving sleeve extends to the heel of the palm. Follow its
      // measured cross-section rather than inflating the entire opening
      // to the single widest dimension of the hand.
-     const near=smooth(17,22,j);
      let support=.036;
      radial.normalize();
      for(const point of wrist.points[j]){const needed=point.dot(radial)+.0032;if(needed>support)support=needed;}
-     width=width*(1-near)+Math.min(.069,support)*near;
-    }else if(j>=18)width=Math.max(width,Math.min(.063,wrist[j]));
-    radial.setLength(Math.min(width,.081)).add(at).applyMatrix4(after);
+     width=width*(1-near)+min(.069,support)*near;
+    }else if(j>=18)width=max(width,min(.063,wrist[j]));
+    radial.setLength(min(width,.081)).add(at).applyMatrix4(after);
     q.fromBufferAttribute(pos,i).lerp(radial,amount);
     pos.setXYZ(i,q.x,q.y,q.z);
    }

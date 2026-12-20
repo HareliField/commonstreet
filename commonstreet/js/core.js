@@ -309,7 +309,7 @@ function renderFrame(t){
    globalThis.VerveCrowd?.select(scene,camera,standardSun);
    globalThis.VerveFittingView?.select(scene,camera,standardSun);
    globalThis.CompactRender?.select?.(scene,camera,standardSun);
-  }else if(CityView.full&&QUALITY.level===2){
+  }else if((CityView.full||globalThis.VerveCrowd?.street)&&QUALITY.level===2){
    globalThis.VerveCrowd?.select(scene,camera,standardSun);
    globalThis.CompactRender?.select(scene,camera,standardSun);
   }

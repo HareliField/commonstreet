@@ -400,6 +400,7 @@ function updChar(c,spd,dt,vis,stride){const R=c.root;
  }
 }
 function removeChar(c){
+ globalThis.StreetWardrobe?.release?.(c);
  globalThis.ResidentCast?.unbind(c);
  scene.remove(c.root);
  if(c.gun)scene.remove(c.gun);
