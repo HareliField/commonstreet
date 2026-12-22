@@ -5,7 +5,7 @@ const notice=document.querySelector('#notice'),confirmAction=document.querySelec
 const base={name:'Chomp',rules:ChompRules.defaults};
 const localKey='chomp:workspaces',ownerKey='chomp:build-owners';
 const mount=location.href.split('#')[0];
-const art='<img class="mascot" src="../../games/chomp.png?v=3" width="180" alt="Black seadevil from Chomp’s 37,500-point tier">';
+const art='<img class="mascot" src="../../games/chomp.png?v=4" width="180" alt="Golden snapper, the player fish in Chomp">';
 const icons={
  play:'M6 4 20 12 6 20Z',
  edit:'M4 15 16 3q1-1 2 0l3 3q1 1 0 2L9 20l-6 1 1-6ZM14 5l5 5',
