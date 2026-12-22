@@ -96,7 +96,7 @@ function bodySize(v){
  if(i===lengths.length-1)return min(338,lengths[i]+9*log2(v/tiers[i]));
  return mix(lengths[i],lengths[i+1],clamp(log(v/tiers[i])/log(tiers[i+1]/tiers[i])))
 }
-function swimSize(v){return bodySize(v)*.89*.70*(mobile?1.015:1)}
+function swimSize(v){return bodySize(v)*.89*(mobile?1.015:1)}
 function heroSize(){return swimSize(p.v)}
 function sizeOf(v){
  let base=swimSize(v);
@@ -258,7 +258,7 @@ function dash(){
  if(cool>0||mode!=='play')return;
  boost=.205;cool=rules.dashMs/1000;note(310,78,.24,.11)
 }
-function capacity(){return Math.round(clamp(W*H/(108000+max(0,heroSize()/.70-70)*510),mobile?5:8, mobile?6:10))+(mobile?1:2)}
+function capacity(){return Math.round(clamp(W*H/(108000+max(0,heroSize()-70)*510),mobile?5:8, mobile?6:10))+(mobile?1:2)}
 function nextTier(){
  extend(p.v);
  const i=tiers.findIndex(v=>v>=p.v);
