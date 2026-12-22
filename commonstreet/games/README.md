@@ -8,7 +8,7 @@ The Commonstreet and Hill Battle card images are unretouched 1440 × 900 JPEG ex
 
 [Platform and controls](../chomp/README.md) · [Version rules](../chomp/AGENTS.md)
 
-The [reef card](chomp-frame.jpg) and transparent [logo](chomp.png) are original generated illustrations based on Chomp’s golden snapper (23) and blue damselfish (0). The card shows the chase in the sunken reef and the logo shows the catch.
+The [reef card](chomp-reef.webp) is the opening ocean background extracted directly from Chomp’s assets.js. The transparent [logo](chomp.png) is the Black seadevil rendered by the Ocean Guide at tier 37,500 (model 20).
 
 ## Hill Battle logo prompt
 
