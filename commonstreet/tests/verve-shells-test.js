@@ -50,6 +50,57 @@ function stats(){
 }
 const all=stats();
 console.log('Full',all);
+// The budget must not change the final material order, positions, colors,
+// draw count or detail. Compare the complete live buffers, not just counts.
+function fingerprint(){
+ const hash=require('node:crypto').createHash('sha256');
+ for(const mesh of batches()){
+  hash.update(String(mesh.material.id)+':'+mesh.count+':'+mesh.geometry.index.count+';');
+  for(const attr of [mesh.instanceMatrix,mesh.instanceColor])if(attr){
+   hash.update(Buffer.from(attr.array.buffer,attr.array.byteOffset,attr.array.byteLength));
+  }
+ }
+ return hash.digest('hex');
+}
+const syncFingerprint=fingerprint();
+g.constructionMeshes(512,512);
+let clockTick=0;g.performance={now:()=>clockTick++};
+g.constructionMeshes(253.64,339,3);
+assert(run('CONSTRUCTION.pending.size')>0);
+for(let n=0;run('CONSTRUCTION.pending.size');n++){
+ assert(n<5000);g.constructionMeshes(253.64,339,3);
+}
+assert.deepEqual(stats(),all);
+assert.equal(fingerprint(),syncFingerprint,'budgeted meshes must match every synchronous matrix and tint');
+delete g.performance;
+if(process.env.CONSTRUCTION_BENCH){
+ g.performance=require('node:perf_hooks').performance;
+ const realClock=g.performance,budget=process.env.CONSTRUCTION_BENCH==='sync'?Infinity:3;
+ const count=35,initial=[],times=[],totals=[],frames=[];
+ for(let i=0;i<count;i++){
+  g.constructionMeshes(253.64,304);
+  let t=realClock.now();g.constructionMeshes(253.64,312,budget);
+  let duration=realClock.now()-t,total=duration,n=1;
+  initial.push(duration);times.push(duration);
+  while(run('CONSTRUCTION.pending.size')){
+   t=realClock.now();g.constructionMeshes(253.64,312,budget);
+   duration=realClock.now()-t;times.push(duration);total+=duration;
+   assert(++n<2000);
+  }
+  totals.push(total);frames.push(n);
+ }
+ const summary=values=>{
+  values.sort((a,b)=>a-b);return {n:values.length,median:values[Math.floor(values.length/2)],
+   p95:values[Math.ceil(values.length*.95)-1],max:values.at(-1),
+   over16_7:values.filter(v=>v>16.7).length,over50:values.filter(v=>v>50).length,over100:values.filter(v=>v>100).length};
+ };
+ console.log('Construction CPU timing',JSON.stringify({entry:summary(initial),slices:summary(times),
+  total:summary(totals),frames:summary(frames),instances:stats().instances}));
+ g.constructionMeshes(253.64,339);
+ delete g.performance;
+}
+
+
 const shells=g.VerveShells;
 function camera(x,y,z,dx,dy,dz){
  const c=new T.PerspectiveCamera(56,16/9,.12,2600);
@@ -166,6 +217,89 @@ shells.select(away);assert.equal(stats().instances,all.instances-1);shells.resto
 assert.equal(shells.submitted(pane.draw.batch),undefined);
 console.log('Construction order, live handles, damage, streaming and ordinary play passed');
 
+
+// Ordinary movement now supplies a per-frame construction budget. Clock
+// increments are deterministic here; the actual cost can be measured in
+// the same fixture with CONSTRUCTION_BENCH=1.
+g.VerveSite={};
+g.constructionMeshes(512,512);
+const desired=g.blocks.filter(Boolean),pending=()=>run('CONSTRUCTION.pending'),near=()=>run('CONSTRUCTION.near');
+for(const block of desired){
+ const mesh=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial());
+ const sector={mesh,ranges:[]};
+ const range={sector,start:0,end:mesh.geometry.index.count,hidden:false,culled:false};
+ sector.ranges.push(range);block.proxies=[range];
+ block.suiteDoorBatches=[{visible:false}];
+ scene.add(mesh);
+}
+const assertStreaming=()=>{
+ for(const b of desired){
+  assert.equal(!!b.partMeshes,near().has(b));
+  assert.equal(b.proxies[0].hidden,near().has(b));
+  assert.equal(b.proxies[0].sector.mesh.visible,!near().has(b));
+  assert.equal(b.suiteDoorBatches[0].visible,near().has(b));
+  for(const record of pending().get(b)?.prepared||[])assert.equal(record.batch.parent,null);
+ }
+};
+let ticks=0;
+g.performance={now:()=>ticks++};
+g.constructionMeshes(253.64,312,3);
+assert.equal(pending().size,2);assert.equal(near().size,0);assertStreaming();
+const suspended=pending().get(desired[0]).prepared.length;
+g.constructionMeshes(253.64,312,0);
+assert.equal(pending().get(desired[0]).prepared.length,suspended);
+assert.equal(near().size,0);
+let attempts=0;
+while(!pane.draw&&pending().size&&attempts++<3000){
+ g.constructionMeshes(253.64,312,3);assertStreaming();
+}
+assert(pane.draw&&pending().has(holder.block),'a detached moving pane must have a live handle');
+const detached=pane.draw.batch;
+sash.target=0;run('CONSTRUCTION.moving').add(sash);
+g.advanceSashes(.05,visitor);
+pane.draw.batch.getMatrixAt(pane.draw.i,pose);
+assert(Math.abs(pose.elements[14]-(pane.z0+pane.z1)/2)<.00005);
+let moreBroken,brokenHolder;
+while(pending().has(holder.block)&&attempts++<3000){
+ for(const h of holder.block.lightsGlazing){
+  moreBroken=h.parts.find(p=>p.role==='glass'&&!p.damage&&!p.sash&&p.draw?.batch===detached);
+  if(moreBroken){brokenHolder=h;break;}
+ }
+ if(moreBroken)break;
+ g.constructionMeshes(253.64,312,3);assertStreaming();
+}
+assert(moreBroken&&pending().has(holder.block),'another pane in a partially prepared batch');
+moreBroken.damage={missing:true};brokenHolder.modified.set(moreBroken.paneKey,moreBroken.damage);
+g.Glazing.removeLite(moreBroken);
+assert(!moreBroken.draw);
+const canceled=[...pending().values()].flatMap(j=>j.prepared.map(p=>p.batch));
+g.constructionMeshes(512,512,3);
+assert.equal(pending().size,0);assert.equal(near().size,0);assertStreaming();
+assert(!pane.draw&&!detached.parent&&canceled.every(m=>!m.parent&&shells.submitted(m)===undefined));
+assert(!moreBroken.draw);
+g.constructionMeshes(253.64,312,3);
+attempts=0;
+while(pending().size&&attempts++<5000){
+ g.constructionMeshes(253.64,312,3);assertStreaming();
+}
+assert.equal(pending().size,0);assert.equal(near().size,2);
+assert.equal(stats().instances,all.instances-2);
+assert.equal(stats().draws,all.draws);
+assert(pane.draw&&pane.draw.batch!==detached&&!moreBroken.draw&&!broken.draw);
+pane.draw.batch.getMatrixAt(pane.draw.i,pose);
+assert(Math.abs(pose.elements[14]-(pane.z0+pane.z1)/2)<.00005);
+check('',focus);
+console.log('Budgeted movement, zero budget, detached sash, break, cancellation, proxy handoff and exact instance totals passed');
+// A pane may disappear just as a resumable bounds scan reaches its tail.
+const tail=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),129);
+const tailRows=Array.from({length:129},()=>({}));
+const tailWork=shells.prepareSteps(tail,tailRows);
+assert(!tailWork.next().done);
+tail.count--;tailRows.pop();
+let tailResult;
+do{tailResult=tailWork.next();}while(!tailResult.done);
+assert.equal(tailResult.value.count,128);
+assert.equal(tailResult.value.spans.at(-1).end,128);
 
 // Run the shipped r128 WebGLAttributes and WebGLObjects against a buffer
 // recorder. It captures allocation, range updates and deletion without a GPU.

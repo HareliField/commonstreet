@@ -132,7 +132,7 @@ globalThis.VerveShells=(()=>{
 
  // Construction matrices already place the unit box or tube in world space.
  // Use the drawn geometry even for sloped rails whose part box marks the pivot.
- function ranges(mesh,rows){
+ function* rangeSteps(mesh,rows){
   const source=mesh.geometry;
   if(!source.boundingBox)source.computeBoundingBox();
   const spans=[];
@@ -141,6 +141,7 @@ globalThis.VerveShells=(()=>{
   const ex=(max.x-min.x)*.5,ey=(max.y-min.y)*.5,ez=(max.z-min.z)*.5;
   let span;
   for(let i=0;i<mesh.count;i++){
+   if(i&&i%128===0){yield;if(i>=mesh.count)break;}
    // For an affine instance, project the centre and its three half
    // axes. Their absolute extents give the same enclosure as projecting
    // all eight corners, including rotated and sloping rail segments.
@@ -170,8 +171,14 @@ globalThis.VerveShells=(()=>{
    }
    span.box.union(part);span.end=i+1;
   }
-  for(const s of spans)s.box.expandByScalar(.002);
+  let completed=0;
+  for(const s of spans){s.box.expandByScalar(.002);if(++completed%128===0)yield;}
   return spans;
+ }
+ function ranges(mesh,rows){
+  const work=rangeSteps(mesh,rows);let result;
+  do{result=work.next();}while(!result.done);
+  return result.value;
  }
  function sources(mesh,spans){
   for(const s of spans){
@@ -179,15 +186,28 @@ globalThis.VerveShells=(()=>{
    s.colors=mesh.instanceColor?.array.subarray(3*s.start,3*s.end);
   }
  }
- function register(mesh,rows){
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  mesh.instanceColor?.setUsage(THREE.DynamicDrawUsage);
-  const state={mesh,count:mesh.count,spans:ranges(mesh,rows),selected:[],uploads:0,
+ // Prepare detached batches over multiple frames. An aperture can break
+ // while work is suspended, changing the live order; restart that scan.
+ function* prepareSteps(mesh,rows){
+  let count,spans;
+  do{
+   count=mesh.count;spans=yield* rangeSteps(mesh,rows);
+  }while(mesh.count!==count);
+  return {mesh,count,spans,selected:[],uploads:0,
    matrix:mesh.instanceMatrix.array,color:mesh.instanceColor?.array,
    revision:0,version:mesh.instanceMatrix.version};
+ }
+ function registerPrepared(mesh,state){
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.instanceColor?.setUsage(THREE.DynamicDrawUsage);
   sources(mesh,state.spans);
   batches.set(mesh,state);
   mesh.addEventListener('dispose',()=>batches.delete(mesh));
+ }
+ function register(mesh,rows){
+  const work=prepareSteps(mesh,rows);let result;
+  do{result=work.next();}while(!result.done);
+  registerPrepared(mesh,result.value);
  }
  function copy(state,n,matrices,colors){
   let offset=0;
@@ -260,5 +280,5 @@ globalThis.VerveShells=(()=>{
  function submitted(mesh){
   if((globalThis.VerveSite||globalThis.CityView?.coastalReview||globalThis.CityView?.full)&&QUALITY.level===2)return batches.get(mesh)?.submitted;
  }
- return {register,select,restore,submitted,revision,report:views.report};
+ return {register,prepareSteps,registerPrepared,select,restore,submitted,revision,report:views.report};
 })();

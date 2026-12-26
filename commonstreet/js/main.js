@@ -771,7 +771,7 @@ function moveCamera(dt,agentInput=null){
  if(POST){PP.final.uniforms.hurt.value=Math.max(0,hurtT>0?hurtT*2.5:0)+(player.hp<30&&state==='play'?(.3+.2*Math.sin(time*5)):0);hurtT-=dt;}
  return tgt;
 }
-function step(dt,agentInput=null){
+function step(dt,agentInput=null,constructionBudget=3){
  const phase=globalThis.commonstreetFrameProfile?.phase;
  globalThis.Traversal?.unpose();
  globalThis.PierReview?.unpose();
@@ -779,7 +779,7 @@ function step(dt,agentInput=null){
  globalThis.PavementPose?.restore();time+=dt;WATERT.value=time;
  weather.advance(dt);applyWeatherLight();globalThis.VerveSite?.step(dt);
  advanceSashes(dt,player.pos);animateRefrigerators(dt,player.pos);updateCityWorks(dt,player.pos);globalThis.SeabrightHall?.update(dt,player.pos);globalThis.PalmHospitality?.update(dt,player.pos);updateCityMachines(dt,player.pos);updateCoveBeacon(dt);updateSupplyLights();updateForestLOD(dt);
- refreshPhysicalWorld(player.pos.x,player.pos.z);streamBuildingFittings(player.pos);retireSuiteTaps();
+ refreshPhysicalWorld(player.pos.x,player.pos.z,constructionBudget);streamBuildingFittings(player.pos);retireSuiteTaps();
  phase?.('environment');
  const kx=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),ky=(keys.ArrowUp?1:0)-(keys.ArrowDown?1:0);const play=state==='play'&&!shopOpen&&!caseCamera.enabled;
  checkTravel(play&&!agentInput);
@@ -1030,7 +1030,9 @@ function loop(){
  if(elapsed>.1)globalThis.PlayerStudy?.resetCloth?.();
  const dt=Math.min(elapsed,.10);
  if((state==='play'||state==='dead')&&dt>0){
-  const steps=Math.ceil(dt/.05);for(let i=0;i<steps;i++)step(dt/steps,window.commonstreetAgent?.cue?.(dt/steps));hud();mmT-=dt;
+  // A catch-up frame can have two simulation steps, but only one
+  // construction budget. Do not amplify the frame's original stall.
+  const steps=Math.ceil(dt/.05);for(let i=0;i<steps;i++)step(dt/steps,window.commonstreetAgent?.cue?.(dt/steps),i===0?3:0);hud();mmT-=dt;
   if(mmT<=0){mmT=1/12;drawMap();}
   if(state==='play')sampleGraphics(elapsed);
  }

@@ -363,9 +363,9 @@ function physWorld(){
  for(let i=0;i+1<shore.length;i++){const end=harborWalkingLimit((shore[i]+shore[i+1])/2);boundary(end+.1,end+1,-1,.47,shore[i],shore[i+1]);}
 }
 
-function refreshPhysicalWorld(x,z){
+function refreshPhysicalWorld(x,z,constructionBudget=Infinity){
  const key=cellKey(x,z);
- constructionMeshes(x,z);streamConstructionPhysics(x,z,player?.pos?.y??0);syncDoorRegion(x,z);
+ constructionMeshes(x,z,constructionBudget);streamConstructionPhysics(x,z,player?.pos?.y??0);syncDoorRegion(x,z);
  if(STREETS_PHYS.region===key)return;
  STREETS_PHYS.region=key;
  const i=Math.floor(key/N),j=key%N,required=new Set();

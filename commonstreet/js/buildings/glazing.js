@@ -139,7 +139,8 @@ globalThis.Glazing=(()=>{
  // streamed-in body (including a blocked opening) must never acquire a pane.
  function maintenance(){
   for(const [holder,{keys,deadline}] of repairs){
-   if(clock()<deadline||holder.body||(holder.block||holder.owner.block).partMeshes)continue;
+   const block=holder.block||holder.owner.block;
+   if(clock()<deadline||holder.body||block.partMeshes||CONSTRUCTION.pending.has(block))continue;
    for(const key of keys)holder.modified.delete(key);
    for(const p of holder.parts||[])if(p.damage)delete p.damage;
    if(holder.glazing){holder.proxyDirty=true;syncProxy(holder);}

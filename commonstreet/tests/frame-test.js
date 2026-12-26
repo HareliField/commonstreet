@@ -13,7 +13,7 @@ const shell=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 assert(shell.includes('id="graphicsHud"')&&!shell.includes('id="graphicsStart"'));
 assert(!fs.readFileSync(path.join(__dirname,'../js/core.js'),'utf8').includes('commonstreet.graphics'));
 function playback(mode = 'auto') {
-  const steps = [], renders = [], changes = [];
+  const steps = [], constructionBudgets = [], renders = [], changes = [];
   let elapsed = 0;
   const quality = { level: 1, scale: 1, shadow: 512 };
   const context = vm.createContext({
@@ -26,7 +26,7 @@ function playback(mode = 'auto') {
     Option: class {}, document: { hidden: false, addEventListener() {} },
     cityMap: { open: false }, window: { commonstreetAgent: { paused: false } },
     requestAnimationFrame() {}, clock: { getDelta: () => elapsed },
-    step(dt) { steps.push(dt); context.time += dt; },
+    step(dt, input, budget) { steps.push(dt); constructionBudgets.push(budget); context.time += dt; },
     hud() {}, drawMap() {}, renderFrame(time) { renders.push(time); }
   });
   vm.runInContext(source.slice(start, end), context);
@@ -34,7 +34,7 @@ function playback(mode = 'auto') {
     elapsed = seconds;
     for (let i = 0; i < count; i++) context.loop();
   }
-  return { context, steps, renders, changes, frames };
+  return { context, steps, constructionBudgets, renders, changes, frames };
 }
 
 const stalled = playback();
@@ -50,9 +50,11 @@ assert.deepEqual(stalled.steps, []);
 assert.deepEqual(stalled.renders, []);
 stalled.frames(1, 0.4);
 assert.deepEqual(stalled.steps, [0.05, 0.05]);
+assert.deepEqual(stalled.constructionBudgets,[3,0],'construction may spend its budget only once per render');
 assert.deepEqual(stalled.renders, [0.1]);
 assert.equal(clothResets,1,'reset once for the original long frame before splitting');
 stalled.frames(1,1/60);
+assert.deepEqual(stalled.constructionBudgets,[3,0,3]);
 assert.equal(clothResets,1);
 
 const steady = playback();

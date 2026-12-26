@@ -1,5 +1,5 @@
 /* Storeys, switchback stairs and sliding sashes. Dimensions are in world metres. */
-const CONSTRUCTION={near:new Set(),bodies:new Map(),moving:new Set(),coatings:new Map(),tintMaterials:new WeakMap(),paneMaterial:null,curtainMaterials:new Map(),
+const CONSTRUCTION={near:new Set(),pending:new Map(),bodies:new Map(),moving:new Set(),coatings:new Map(),tintMaterials:new WeakMap(),paneMaterial:null,curtainMaterials:new Map(),
  visualCell:'',physicalCell:'',brickCell:'',brickMesh:null,proxyQueue:new Set(),proxySectors:new Map()};
 const withinRect=(r,x,z)=>x>=r.x0&&x<=r.x1&&z>=r.z0&&z<=r.z1;
 const rectDistance=(r,x,z)=>Math.hypot(x-clamp(x,r.x0,r.x1),z-clamp(z,r.z0,r.z1));
@@ -481,21 +481,57 @@ function instancedTintMaterial(source){
   CONSTRUCTION.tintMaterials.set(source,tinted);
  }return tinted;
 }
-function buildPartBatches(parts){
- const groups=new Map(),result=[],pose=new THREE.Matrix4(),paints=new Map();
- for(const p of parts){
-  if(!p.mat)continue;
-  const key=2*p.mat.id+(p.round?1:0);
-  if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p);
+// Keep the same one-batch-per-material layout as the synchronous builder.
+// Yield between bounded rows of work, not between entire blocks or materials.
+function* preparePartBatches(sources,prepared){
+ const groups=new Map(),pose=new THREE.Matrix4(),paints=new Map();
+ for(const parts of sources){
+  let scanned=0;
+  for(const p of parts){
+   if(scanned++%128===0)yield;
+   if(!p.mat)continue;
+   const key=2*p.mat.id+(p.round?1:0);
+   if(!groups.has(key))groups.set(key,{rows:[],colored:false});
+   const group=groups.get(key);
+   group.rows.push(p);group.colored||=!!p.tint&&p.tint!==0xffffff;
+  }
+  yield;
  }
- for(const group of groups.values()){
+ for(const {rows:group,colored} of groups.values()){
   const mat=group[0].mat,geom=group[0].round?(CONSTRUCTION.riserGeometry||=new THREE.CylinderGeometry(.5,.5,1,8)):unitBox;
-  const view=globalThis.CityView?.orderParts(group);
-  const colored=group.some(p=>p.tint&&p.tint!==0xffffff);
+  const view=globalThis.CityView?.orderPartsSteps?yield* CityView.orderPartsSteps(group):globalThis.CityView?.orderParts(group);
+  const glass=group[0].role==='glass';
+  // Preserve the former tail-swap order for existing missing glass. Do
+  // this before assigning handles so a missing pane never enters a draw.
+  if(glass)for(let j=group.length-1;j>=0;j--){
+   if(j%128===0)yield;
+   if(group[j].damage?.missing){group[j]=group[group.length-1];group.pop();}
+  }
   const batch=new THREE.InstancedMesh(geom,colored?instancedTintMaterial(mat):mat,group.length);
+  const entry={batch,view,rows:group};prepared.push(entry);
   batch.castShadow=!mat.transparent;batch.receiveShadow=true;batch.frustumCulled=false;
-  for(let i=0;i<group.length;i++){
-   const p=group[i];batch.setMatrixAt(i,partMatrix(p,pose));
+  // A window can open or break while the job is suspended. Its already
+  // written live handle is valid even before the detached mesh is shown.
+  // Glass uses a separate live list so a broken pane can swap to the tail
+  // without changing the input iterator.
+  if(glass){batch.panes=[];batch.count=0;}
+  for(let j=0;j<group.length;j++){
+   if(j%128===0)yield;
+   const p=group[j];
+   if(batch.panes&&p.damage?.missing)continue;
+   const i=batch.panes?batch.count++:j;
+   if(batch.panes)batch.panes.push(p);
+   if(p.beam)batch.setMatrixAt(i,partMatrix(p,pose));
+   else{
+    // The ordinary boxes are scale + translation. Write their exact
+    // affine matrices into the instance buffer without a Matrix4 copy
+    // for each of the thousands of repeated walls and jambs.
+    const a=batch.instanceMatrix.array,k=i*16;
+    a[k]=p.x1-p.x0;a[k+1]=a[k+2]=a[k+3]=0;
+    a[k+5]=p.h-p.y0;a[k+4]=a[k+6]=a[k+7]=0;
+    a[k+10]=p.z1-p.z0;a[k+8]=a[k+9]=a[k+11]=0;
+    a[k+12]=(p.x0+p.x1)/2;a[k+13]=(p.y0+p.h)/2;a[k+14]=(p.z0+p.z1)/2;a[k+15]=1;
+   }
    if(colored){
     const tint=p.tint||0xffffff;
     if(!paints.has(tint))paints.set(tint,lin(tint));
@@ -503,14 +539,38 @@ function buildPartBatches(parts){
    }
    if(p.sash||p.role==='glass')p.draw={batch,i};
   }
-  if(group[0].role==='glass'){
-   batch.panes=group;
-   for(let j=group.length-1;j>=0;j--)if(group[j].damage?.missing)Glazing.removeLite(group[j]);
+  yield;
+  if(globalThis.VerveSite||globalThis.CityView?.coastalReview||globalThis.CityView?.full){
+   if(globalThis.VerveShells?.prepareSteps)entry.shell=yield* VerveShells.prepareSteps(batch,batch.panes||group);
+   else entry.registerShell=true;
   }
+  yield;
+ }
+ // A pane may have broken in an earlier prepared group while another
+ // group was being built. Do not reveal stale bounds in the first frame.
+ let stale;
+ do{
+  stale=false;
+  for(const entry of prepared)if(entry.shell&&entry.shell.count!==entry.batch.count){
+   entry.shell=yield* VerveShells.prepareSteps(entry.batch,entry.batch.panes);
+   stale=true;
+  }
+ }while(stale);
+}
+function activatePartBatches(prepared){
+ const result=[];
+ for(const {batch,view,rows,shell,registerShell} of prepared){
   globalThis.CityView?.parts(batch,view);
-  if(globalThis.VerveSite||globalThis.CityView?.coastalReview||globalThis.CityView?.full)globalThis.VerveShells?.register(batch,group);
+  if(shell)VerveShells.registerPrepared(batch,shell);
+  else if(registerShell)globalThis.VerveShells?.register(batch,batch.panes||rows);
   scene.add(batch);result.push(batch);
- }return result;
+ }
+ return result;
+}
+function buildPartBatches(parts){
+ const prepared=[],work=preparePartBatches([parts],prepared);
+ while(!work.next().done){}
+ return activatePartBatches(prepared);
 }
 function disposePartBatches(batches){
  for(const b of batches){scene.remove(b);b.dispose();}
@@ -520,37 +580,75 @@ function nearbyConstruction(x,z,radius,fn){
  const j0=clamp(Math.floor((z-radius)/CELL),0,N-1),j1=clamp(Math.floor((z+radius)/CELL),0,N-1);
  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const b=blocks[i*N+j];if(b&&(b.structures||b.lightsGlazing)&&rectDistance(b,x,z)<=radius)fn(b);}
 }
-function constructionMeshes(x,z){
- const key=Math.floor(x/8)+'/'+Math.floor(z/8);if(key===CONSTRUCTION.visualCell)return;
- CONSTRUCTION.visualCell=key;const next=new Set(),changed=new Set();
- nearbyConstruction(x,z,24,b=>next.add(b));
- for(const b of CONSTRUCTION.near)if(!next.has(b)){
-  disposePartBatches(b.partMeshes);b.partMeshes=null;
-  for(const r of b.proxies||[]){r.hidden=false;changed.add(r.sector);}
-  for(const p of b.suiteDoorBatches||[])p.visible=false;
-  for(const g of b.lightsGlazing||[]){
-   globalThis.Glazing?.syncProxy(g);
-   for(const p of g.parts)p.draw=null;
+function* constructionSources(block){
+ yield block.escapeParts||[];
+ for(const g of block.lightsGlazing||[])yield g.parts;
+ for(const s of block.structures||[])for(const l of s.levels)yield storeyParts(l);
+}
+function releaseBlockParts(b){
+ for(const g of b.lightsGlazing||[]){
+  globalThis.Glazing?.syncProxy(g);
+  for(const p of g.parts)p.draw=null;
+ }
+ for(const s of b.structures||[])for(const l of s.levels){
+  if(l.parts)for(const p of l.parts)p.draw=null;
+  releaseStoreyParts(l);
+ }
+}
+function cancelConstruction(b,job){
+ CONSTRUCTION.pending.delete(b);
+ job.work.return();
+ disposePartBatches(job.prepared.map(p=>p.batch));
+ releaseBlockParts(b);
+}
+// Loading and explicit relocation may complete synchronously; ordinary
+// movement supplies a small wall-clock budget per displayed frame.
+function constructionMeshes(x,z,budget=Infinity){
+ const key=Math.floor(x/8)+'/'+Math.floor(z/8),changed=new Set(),moved=key!==CONSTRUCTION.visualCell;
+ const now=()=>globalThis.performance?.now()??Date.now(),end=budget===Infinity?Infinity:now()+budget;
+ if(moved){
+  CONSTRUCTION.visualCell=key;const next=new Set();
+  nearbyConstruction(x,z,24,b=>next.add(b));
+  for(const [b,job] of CONSTRUCTION.pending)if(!next.has(b))cancelConstruction(b,job);
+  for(const b of CONSTRUCTION.near)if(!next.has(b)){
+   CONSTRUCTION.near.delete(b);
+   disposePartBatches(b.partMeshes);b.partMeshes=null;
+   for(const r of b.proxies||[]){r.hidden=false;changed.add(r.sector);}
+   for(const p of b.suiteDoorBatches||[])p.visible=false;
+   releaseBlockParts(b);
   }
-  for(const s of b.structures||[])for(const l of s.levels){
-   if(l.parts)for(const p of l.parts)p.draw=null;
-   releaseStoreyParts(l);
+  globalThis.FittedHomes?.elevation(x,z,next);
+  for(const b of next)if(!CONSTRUCTION.near.has(b)&&!CONSTRUCTION.pending.has(b)){
+   const prepared=[];
+   CONSTRUCTION.pending.set(b,{prepared,work:preparePartBatches(constructionSources(b),prepared)});
   }
  }
- globalThis.FittedHomes?.elevation(x,z,next);
- for(const b of next)if(!CONSTRUCTION.near.has(b)){
-  const all=[...(b.escapeParts||[])];
-  for(const g of b.lightsGlazing||[])all.push(...g.parts);
-  for(const s of b.structures||[])for(const l of s.levels)all.push(...storeyParts(l));
-  b.partMeshes=buildPartBatches(all);
-  for(const r of b.proxies||[]){r.hidden=true;changed.add(r.sector);}
-  for(const p of b.suiteDoorBatches||[])p.visible=true;
+ // While the same cell is occupied, continue the nearest requested job.
+ // Keep proxy geometry visible and the detached meshes out of every draw
+ // and culling pass until the complete block can replace its proxy.
+ if(budget>0){
+  while(CONSTRUCTION.pending.size&&now()<end){
+   let block,job,distance=Infinity;
+   for(const [b,j] of CONSTRUCTION.pending){
+    const d=rectDistance(b,x,z);
+    if(d<distance){block=b;job=j;distance=d;}
+   }
+   if(!job.work.next().done)continue;
+   block.partMeshes=activatePartBatches(job.prepared);
+   CONSTRUCTION.pending.delete(block);CONSTRUCTION.near.add(block);
+   for(const r of block.proxies||[]){r.hidden=true;changed.add(r.sector);}
+   for(const p of block.suiteDoorBatches||[])p.visible=true;
+   // Commit the proxy switch in the same frame as its detailed mesh.
+   for(const sector of changed)updateProxySector(sector);
+   changed.clear();globalThis.Glazing?.invalidate();
+  }
  }
  for(const sector of changed)updateProxySector(sector);
- CONSTRUCTION.near=next;globalThis.Glazing?.invalidate();
+ if(moved)globalThis.Glazing?.invalidate();
 }
 function releaseStoreyParts(l){
- if(l.body||l.lookoutMeshes||l.owner.block.partMeshes||l.sashes?.some(s=>CONSTRUCTION.moving.has(s)))return;
+ const block=l.owner.block;
+ if(l.body||l.lookoutMeshes||block.partMeshes||CONSTRUCTION.pending.has(block)||l.sashes?.some(s=>CONSTRUCTION.moving.has(s)))return;
  l.parts=null;l.sashes=null;
 }
 function physicalParts(holder){

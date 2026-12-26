@@ -521,12 +521,14 @@ globalThis.CityView=(()=>{
  // Cull small groups in world coordinates without touching the order of live
  // sashes. Anything large enough to shade the street stays in the prefix.
  const interiorBatches=new Map();
- function orderParts(rows){
+ function* orderPartsSteps(rows){
   if(rows.length<64||rows[0].mat.transparent)return null;
   const fixed=[],groups=new Map();
+  let scanned=0;
   for(const row of rows){
+   if(scanned++%128===0)yield;
    const width=row.x1-row.x0,depth=row.z1-row.z0;
-   if(row.sash||!['frame','trim'].includes(row.role)||
+   if(row.sash||(row.role!=='frame'&&row.role!=='trim')||
     (!row.round&&Math.max(width,depth)>3.9)){fixed.push(row);continue;}
    const x=Math.floor(row.x0/9),y=Math.floor(row.y0/7),z=Math.floor(row.z0/9);
    const key=x*1e6+y*1000+z;
@@ -540,12 +542,17 @@ globalThis.CityView=(()=>{
   if(!groups.size)return null;
   const ranges=[];
   let k=0;
-  for(const p of fixed)rows[k++]=p;
+  for(const p of fixed){rows[k++]=p;if(k%128===0)yield;}
   for(const group of groups.values()){
    ranges.push({start:k,count:group.items.length,bounds:group.bounds.expandByScalar(1)});
-   for(const p of group.items)rows[k++]=p;
+   for(const p of group.items){rows[k++]=p;if(k%128===0)yield;}
   }
   return {prefix:fixed.length,ranges};
+ }
+ function orderParts(rows){
+  const work=orderPartsSteps(rows);let result;
+  do{result=work.next();}while(!result.done);
+  return result.value;
  }
  function parts(mesh,plan){
   if(!plan)return;
@@ -699,6 +706,6 @@ globalThis.CityView=(()=>{
   renderer.shadowMap.needsUpdate=refresh;
  }
  return {prepareReview,get coastalReview(){return coastalReview;},
-  batch,foldedSheet,placeFixture,orderParts,parts,screen,facade,collect,indexCity,prepare,beforeMain,restore,
+  batch,foldedSheet,placeFixture,orderParts,orderPartsSteps,parts,screen,facade,collect,indexCity,prepare,beforeMain,restore,
   full,bounded,packSurface,fitSun,selectFull,selectEye,restoreEye,packNormals,get normalBytesSaved(){return saved;}};
 })();
